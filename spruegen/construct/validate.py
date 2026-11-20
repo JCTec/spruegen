@@ -10,7 +10,7 @@ import trimesh
 
 from spruegen.mesh import io
 from spruegen.mesh import repair
-from spruegen.construct.sprues import ring_in_job_frame
+from spruegen.construct.sprues import build_vent_path, ring_in_job_frame, vent_parts_from
 from spruegen.detect.features import ray_hits
 from spruegen.plan.policy import check_locks, resolve_stem
 from spruegen.schemas import InputError, Profile, Proposal
@@ -107,7 +107,10 @@ def hole_block_frac(mesh, r_test, z0, z1, n=240) -> float:
 
 
 def outer_surface_diff(ring, out, z0, z1, n_theta=90, n_z=9) -> float:
-    """Máx. diferencia del último hit radial (cara externa) entre anillo solo y resultado.
+    """Máx. distancia entre la cara externa del anillo solo (último hit radial) y el hit más cercano del resultado.
+
+    Si algo del árbol toca o tapa la cara externa, ese hit desaparece o se corre. Un rayo que vuelve por fuera
+    con aire agrega hits más lejos pero deja el de la cara externa intacto.
 
     Los rayos que rozan una arista pueden registrar hit en una malla y no en la otra (retriangulada):
     esos se re-lanzan con un pequeño corrimiento y cuenta el mejor de los intentos.
@@ -125,7 +128,7 @@ def outer_surface_diff(ring, out, z0, z1, n_theta=90, n_z=9) -> float:
         for i, (a, b) in enumerate(zip(hr, ho)):
             if not a:
                 continue
-            d[i] = float("inf") if not b else abs(a[-1] - b[-1])
+            d[i] = float("inf") if not b else min(abs(a[-1] - x) for x in b)
         return d
 
     best = diffs(0.0, 0.0)
@@ -134,6 +137,61 @@ def outer_surface_diff(ring, out, z0, z1, n_theta=90, n_z=9) -> float:
             break
         best = np.minimum(best, diffs(dz, dth))
     return float(best.max()) if len(best) else 0.0
+
+
+ISLAND_LAYER_MM = 0.1
+ISLAND_TOL_MM = 0.02
+
+
+def _sections(mesh: trimesh.Trimesh, zs: np.ndarray) -> list:
+    import shapely
+
+    secs = mesh.section_multiplane(plane_origin=[0.0, 0.0, 0.0], plane_normal=[0.0, 0.0, 1.0], heights=list(zs))
+    out = []
+    for sec in secs:
+        if sec is None:
+            out.append([])
+            continue
+        try:
+            out.append(list(sec.polygons_full))
+        except ValueError:  # sección degenerada (tangente a una cara): se arma desde los lazos cerrados
+            out.append([shapely.Polygon(c).buffer(0) for c in sec.discrete if len(c) >= 3])
+    return out
+
+
+def print_islands(mesh: trimesh.Trimesh, z0: float, z1: float, only: list[trimesh.Trimesh] | None = None,
+                  layer: float = ISLAND_LAYER_MM) -> list[float]:
+    """Alturas donde aparece una isla al imprimir sin soportes (stem en la placa, capas hacia +Z).
+
+    Una isla es un polígono de la capa k que no toca ningún polígono de la capa k-1. Con `only` (piezas sueltas,
+    p. ej. las varillas), se reportan solo las islas que contienen material de esas piezas, no p. ej. una cabeza.
+    """
+    import shapely
+    from shapely.ops import unary_union
+
+    zs = np.arange(z0, z1, layer)
+    if len(zs) < 2:
+        return []
+    plate = float(mesh.bounds[0, 2])  # lo que arranca sobre la placa no es una isla
+    layers = _sections(mesh, zs)
+    marks = None
+    if only is not None:
+        per_part = [_sections(m, zs) for m in only]
+        marks = [[q for part in per_part for q in part[i]] for i in range(len(zs))]
+    islands: list[float] = []
+    prev = None
+    for i, (z, polys) in enumerate(zip(zs, layers)):
+        if prev is not None and polys and z - plate > 1.5 * layer:
+            mark = unary_union([q.buffer(0) for q in marks[i]]) if marks is not None and marks[i] else None
+            for poly in polys:
+                if poly.buffer(ISLAND_TOL_MM).intersects(prev):
+                    continue
+                if marks is not None and (mark is None or not poly.intersects(mark)):
+                    continue
+                islands.append(float(z))
+                break
+        prev = unary_union([q.buffer(0) for q in polys]) if polys else shapely.Polygon()
+    return islands
 
 
 def _stub_knot_allowance(prop: Proposal | None) -> float:
@@ -246,6 +304,26 @@ def validate(
         r_v = float(np.hypot(*base[:2]))
         if r_v - v.d_mm / 2 > v.clip_r_mm:
             errors.append(f"varilla #{k + 1} fuera de la cara interna")
+
+    # --- rayos y aureola: no rozan el anillo (los recortes de las patas ya se validaron arriba)
+    for k, vp in enumerate(prop.vent_paths):
+        try:
+            inter = trimesh.boolean.intersection([ring_job, build_vent_path(vp)], engine="manifold")
+            vol = float(abs(inter.volume)) if len(inter.faces) else 0.0
+        except (ValueError, RuntimeError):
+            warnings.append(f"varilla ({vp.role}): no se pudo verificar que no toque el anillo")
+            continue
+        if vol > 1e-3:
+            errors.append(f"varilla ({vp.role}) atraviesa el anillo ({vol:.2f} mm³)")
+
+    # --- imprimible sin soportes: la zona de varillas no crea islas
+    if prop.vents or prop.vent_paths:
+        vparts = vent_parts_from(prop)
+        z_from = max(0.0, min([rz1] + [float(m.bounds[0, 2]) for m in vparts])) - 0.5
+        isl = print_islands(out, z_from, float(out.bounds[1, 2]), only=vparts)
+        metrics["vent_islands"] = len(isl)
+        if isl:
+            warnings.append(f"varillas: isla al imprimir sin soportes en z={isl[0]:.1f} mm (necesita soporte)")
 
     # --- cara externa intacta
     diff = outer_surface_diff(ring_job, out, rz0, rz1)

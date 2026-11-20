@@ -153,10 +153,10 @@ CASES = [
     ("wide_band", "wide_band", {"vents_opt": "auto"},
      "Banda ancha y pesada: la capacidad pide 2 feeders simétricos + varillas donde llega último."),
     ("wide_band_spider3", "wide_band", {"tree_mode": "spider", "feeders": 3}, "Spider de 3 feeders iguales a 120°."),
-    ("lattice_band", "lattice_band", {"vents_opt": "2"},
+    ("lattice_band", "lattice_band", {"vents_opt": "4"},
      "Ventanas pasantes: el attach evita las ventanas (veto de lattice) y usa los cantos sólidos."),
     ("signet", "signet", {}, "Sello: la cabeza es un hot spot aislado → feeder por dentro, bajo la cabeza."),
-    ("solitaire", "solitaire", {"vents_opt": "2"},
+    ("solitaire", "solitaire", {"vents_opt": "auto"},
      "Solitario: las garras son finas (no son hot spot) → feeder en el shank, lejos del setting."),
     ("carved_band", "carved_band", {}, "Exterior tallado: el attach cae en el sector grueso, siempre por dentro."),
 ]

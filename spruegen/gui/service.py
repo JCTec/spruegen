@@ -115,7 +115,7 @@ def cli_flags(config: dict) -> tuple[str, int | None, str]:
     feeders = config.get("feeders")
     feeders = int(feeders) if feeders and mode in ("spider", "y") else None
     vents = str(config.get("vents") or "off").lower()
-    if vents not in ("off", "auto") and not vents.isdigit():
+    if vents not in ("off", "auto") and not (vents.isdigit() and 1 <= int(vents) <= 12):
         raise GuiError(f"Unknown vents option: {vents}")
     return mode, feeders, vents
 

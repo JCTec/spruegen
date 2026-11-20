@@ -228,15 +228,11 @@ def run_propose(
         for i, c in enumerate(route.attaches)
     ]
 
-    vent_list, vw = vents.plan_vents(
-        mesh, feats, grid, T, prof, [c.theta_deg for c in route.attaches], an.vent_targets if an else None
-    )
     stem = route.stem
-    top_limit = stem.h_mm + prof.ring_space_mm
-    kept = [v for v in vent_list if v.top[2] <= top_limit]
-    if len(kept) < len(vent_list):
-        vw.append("varillas recortadas: no caben en ring_space_mm")
-    vent_list = kept
+    vplan = vents.plan_vents(
+        mesh, feats, grid, T, prof, [c.theta_deg for c in route.attaches], an.vent_targets if an else None, stem
+    )
+    vent_list, vw = vplan.legs, vplan.warnings
 
     bad = policy.check_locks(locked_vals, stem, prof)
     if bad:
@@ -244,7 +240,7 @@ def run_propose(
 
     ring_job = build.ring_in_job_frame(mesh, T)
     sprues = build.build_sprues(stem, route.feeders, route.fillets, route.branches, None, route.hub)
-    vent_meshes = build.build_vents(vent_list)
+    vent_meshes = build.build_vents(vent_list, vplan.paths, vplan.knots)
     outdir = Path(outdir)
     previews = build.export_previews(ring_job, sprues, outdir, vent_meshes)
 
@@ -287,6 +283,8 @@ def run_propose(
         branches=route.branches,
         fillets=route.fillets,
         vents=vent_list,
+        vent_paths=vplan.paths,
+        vent_knots=vplan.knots,
         hub=route.hub,
         tree={
             "requested": mode,
@@ -294,6 +292,7 @@ def run_propose(
             "groups": route.groups,
             "feeders": len(route.feeders),
             "vents": len(vent_list),
+            "vent_halo": any(vp.role == "halo" for vp in vplan.paths),
             "reasons": reasons,
         },
         analysis=an.summary if an is not None else None,
@@ -304,7 +303,9 @@ def run_propose(
             "z_span": ring_job.bounds[:, 2].tolist(),
             "r_inner_mm": feats.inner_radius_mm,
             "r_inner_min_mm": feats.inner_radius_min_mm,
-            "piece_height_mm": float(max([ring_job.bounds[1, 2]] + [v.top[2] for v in vent_list]) - stem.h_mm),
+            "piece_height_mm": float(
+                max([ring_job.bounds[1, 2]] + [float(m.bounds[1, 2]) for m in vent_meshes]) - stem.h_mm
+            ),
         },
         previews=previews,
         locks={"effective": locks, "values": locked_vals},

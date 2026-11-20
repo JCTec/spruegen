@@ -54,7 +54,7 @@ def _fail(msg: str, code: int) -> None:
 # ---------------------------------------------------------------- comandos
 
 TREE_HELP = "single | spider | y | auto (auto = el análisis decide cantidad y lugar)"
-VENTS_HELP = "off | auto (donde el metal llega último) | N (cantidad)"
+VENTS_HELP = "off | auto (aureola de 6 rayos, el primero donde el metal llega último) | N (rayos, mín. 3)"
 STEM_HELP = "off (sin downstem: stub corto para pegar a mano) | DxH en mm, p. ej. 12x40"
 
 

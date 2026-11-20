@@ -44,17 +44,30 @@ class TreeConfig(BaseModel):
 
 
 class VentConfig(BaseModel):
-    """Varillas de rebalse/venteo en el extremo lejano del anillo (arriba al imprimir, abajo al colar)."""
+    """Venteo con aureola.
+
+    Rayos: cada varilla sale de la cara interna en el canto lejano (donde el metal llega último), da la vuelta de 180°
+    sobre el canto, baja por fuera de la pieza y sigue junto al stem hasta la base, donde se abre hacia afuera y sale
+    a la superficie del cilindro por fuera del botón (salida abierta: ahí escapa el gas). Aureola: un aro alrededor de
+    la pieza, a la altura de su canto del lado de la base, que une los rayos; no toca el árbol. Al colar el cilindro
+    va invertido: los rayos salen del fondo de la pieza y suben hasta la superficie.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
     mode: Literal["off", "auto", "count"] = "off"
-    count: int = Field(2, ge=1, le=6)
-    d_mm: float = Field(1.2, gt=0)
-    len_mm: float = Field(5.0, gt=0)
+    count: int = Field(6, ge=1, le=12)  # rayos (mínimo 3 para cerrar la aureola)
+    d_mm: float = Field(1.3, gt=0)  # Ø de cada rayo
+    len_mm: float = Field(1.5, gt=0)  # cuánto sube el rayo sobre el canto antes de dar la vuelta
     min_sep_deg: float = Field(60.0, ge=0)
     overlap_mm: float = Field(1.2, gt=0)  # cuánto baja la varilla pegada a la pared interna
     pen_mm: float = Field(0.3, gt=0)  # cuánto se mete en el metal
+    halo_d_mm: float = Field(1.73, gt=0)  # Ø de los aros (aureola, aro del medio, aro de las salidas)
+    halo_gap_mm: float = Field(2.0, ge=0)  # aire entre la parte más ancha de la pieza y la vuelta / la aureola
+    exit_margin_mm: float = Field(2.0, ge=0)  # las salidas quedan esto por fuera del borde del botón (button_d_mm)
+    # imprimible sin soportes (stem en la placa): todo tramo libre sube al menos este ángulo sobre la horizontal
+    min_slope_deg: float = Field(35.0, ge=15, le=80)
+    clearance_mm: float = Field(1.0, ge=0)  # aire mínimo entre rayos y el anillo
 
 
 class Profile(BaseModel):
@@ -226,6 +239,20 @@ class Vent(BaseModel):
     attach_thickness_mm: float
 
 
+class VentPath(BaseModel):
+    """Tubo a lo largo de una polilínea (frame del job): un rayo o uno de los aros que los unen.
+
+    halo: la aureola, a la altura del canto de la pieza del lado de la base; halo_mid: a media bajada junto al stem;
+    halo_base: une las salidas, apoyado en la base.
+    """
+
+    role: Literal["ray", "halo", "halo_mid", "halo_base"]
+    points: list[Vec3]
+    d_mm: float
+    closed: bool = False
+    flat_end: bool = False  # el último extremo es plano: la salida del rayo, apoyada en la base
+
+
 class Hub(BaseModel):
     z0: float
     z1: float
@@ -248,7 +275,9 @@ class Proposal(BaseModel):
     feeders: list[Feeder]
     branches: list[Branch] = Field(default_factory=list)
     fillets: list[Sphere]  # nudos (stem / bifurcación)
-    vents: list[Vent] = Field(default_factory=list)
+    vents: list[Vent] = Field(default_factory=list)  # patas de los rayos, pegadas a la cara interna
+    vent_paths: list[VentPath] = Field(default_factory=list)  # rayos + aros (aureola, medio, salidas)
+    vent_knots: list[Sphere] = Field(default_factory=list)  # nudos en el codo de cada rayo
     hub: Hub | None = None
     tree: dict[str, Any] = Field(default_factory=dict)  # modo pedido/usado + razón
     analysis: dict[str, Any] | None = None  # resumen de `analyze`

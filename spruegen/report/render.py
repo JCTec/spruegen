@@ -84,7 +84,7 @@ def render_proposal(prop: Proposal, out_png: Path, title: str = "") -> Path:
     ring = load_ring_job(prop)
     tree_parts = build.build_sprues(prop.stem, prop.feeders, prop.fillets, prop.branches, None, prop.hub)
     parts = [(ring, COLORS["ring"])] + [(m, COLORS["sprue"]) for m in tree_parts]
-    parts += [(m, COLORS["vent"]) for m in build.build_vents(prop.vents)]
+    parts += [(m, COLORS["vent"]) for m in build.vent_parts_from(prop)]
     return render_meshes(parts, out_png, title)
 
 

@@ -8,7 +8,7 @@ CLI determinista que toma el STL de **un anillo** y genera su **árbol de colada
 - **downstem** Ø **10 mm** × **35 mm** (base en z=0) por default, editable; o **sin downstem**: los feeders terminan en un stub corto (Ø6 × 5) para pegarlo a mano al árbol (`--stem off`). La medida elegida es la que se valida;
 - **cuántos feeders y dónde** lo decide un análisis de alimentación (espesor / módulo térmico, cuellos, alcance, capacidad), o lo fijas tú;
 - **forma de árbol**: directo, *spider* (varios feeders iguales) o *Y* (tronco que se bifurca);
-- **varillas de rebalse/venteo** opcionales donde el metal llega último;
+- **venteo con salidas abiertas** opcional: cada rayo sale del canto lejano (donde el metal llega último), da la vuelta de 180° sobre el canto, baja por fuera de la pieza y junto al stem, y en la base se abre hacia afuera hasta salir por fuera del botón, abierto en la superficie del cilindro (por ahí escapa el gas); tres aros atan los rayos (en la pieza, a media bajada y en las salidas) y nada toca el árbol; imprime con el stem en la placa, sin soportes;
 - todo unido, watertight (verificado tras exportar a STL), en mm.
 
 Sin GUI, sin LLM en runtime, sin CFD, sin packing (un anillo por árbol), sin soportes de impresión.
@@ -76,8 +76,8 @@ spruegen propose RING.stl --tree auto                   # default: el análisis 
 spruegen propose RING.stl --tree single                 # un feeder (comportamiento v0.1)
 spruegen propose RING.stl --tree spider --feeders 3     # 3 feeders iguales repartidos
 spruegen propose RING.stl --tree y --feeders 2          # 2 brazos que comparten un tronco
-spruegen propose RING.stl --vents auto                  # varillas donde el metal llega último
-spruegen propose RING.stl --vents 2                     # 2 varillas en los huecos entre feeders
+spruegen propose RING.stl --vents auto                  # aureola de 6 rayos, el primero donde el metal llega último
+spruegen propose RING.stl --vents 8                     # aureola de 8 rayos (mínimo 3)
 ```
 
 | Comando | Qué hace |
@@ -154,7 +154,8 @@ Claves del profile (todas opcionales salvo las del taller): las de v0.1 (`stem_d
 "tree":  {"mode": "auto", "feeders": null, "max_feeders": 4, "neck_ratio": 0.8, "feed_reach_mm": 40,
           "feeder_capacity_mm3": 900, "min_gain_frac": 0.05, "prefer_symmetry": true, "angle_tolerance_deg": 20,
           "uniform": true, "y_merge_deg": 90, "arm_angle_deg": 45, "trunk_d_max_mm": 4.5, "hub": "none"},
-"vents": {"mode": "off", "count": 2, "d_mm": 1.2, "len_mm": 5.0, "min_sep_deg": 60, "overlap_mm": 1.2, "pen_mm": 0.3}
+"vents": {"mode": "off", "count": 6, "d_mm": 1.3, "len_mm": 1.5, "min_sep_deg": 60, "overlap_mm": 1.2, "pen_mm": 0.3,
+          "halo_d_mm": 1.73, "halo_gap_mm": 2.0, "exit_margin_mm": 2.0, "min_slope_deg": 35, "clearance_mm": 1.0}
 ```
 
 ### Locks y overrides

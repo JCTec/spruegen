@@ -7,7 +7,7 @@ Give spruegen the STL of one ring. It gives back a printable, watertight sprue t
 - **Feeders attach only to the inner face** of the shank. Lattice, filigree and engraving on the outside stay untouched, and this is checked to 0.05 mm.
 - **A downstem sized to your rubber sprue base** (Ø10 × 35 mm by default, editable), or **no downstem**: the feeders end in a short stub you wax onto your own tree (`--stem off`, or *Stub only* in the app). Whatever size you choose is what validation checks.
 - **The number and placement of feeders come from a feeding analysis.** It uses a thermal-modulus field (the Chvorinov proxy), directional-solidification paths, capacity limits and symmetry, not guesswork. You can also choose the layout yourself: single, spider or Y.
-- **Optional vent rods** go where the metal arrives last.
+- **Optional vents: rays to open exits, tied by an aureole.** Each ray leaves the far edge, where the metal arrives last, and turns 180° over it. It runs back down the outside of the piece and beside the stem, then flares out to an open exit on the base, just outside the button. In the flask the gas goes all the way to the investment surface. Three rings tie the rays together (at the piece, halfway down and at the exits), and nothing touches the tree. It prints stem-down without supports.
 - **A casting sheet for your alloy.** It gives grams of metal, pour and flask temperature windows for the ring's wall thickness, the investment type, and rule checks. Every number cites the paper or datasheet it came from.
 
 There's no CFD and no LLM at runtime. The same input always gives the same tree.

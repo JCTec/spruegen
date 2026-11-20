@@ -394,11 +394,17 @@ $("#btn-generate").addEventListener("click", async () => {
   }
 });
 
+function ventsText(r) {
+  const n = r.vents.length;
+  if (!n) return "no vents";
+  return `${n} ray${n === 1 ? "" : "s"} + halo, open exits at the base`;
+}
+
 function renderResult(r, secs) {
   const short = $("#gen-short");
   short.hidden = false;
   short.innerHTML = `<span class="status ${r.ok ? "ok" : "bad"}">${r.ok ? "✓ Valid" : "✗ Not valid"}</span>
-    ${escapeHtml(r.tree.label)} · ${r.feeders.length} feeder${r.feeders.length > 1 ? "s" : ""} · ${r.vents.length} vent${r.vents.length === 1 ? "" : "s"}`;
+    ${escapeHtml(r.tree.label)} · ${r.feeders.length} feeder${r.feeders.length > 1 ? "s" : ""} · ${ventsText(r)}`;
   const rows = r.feeders.map((f, i) => `<tr><td>${i + 1}</td><td>${f.kind}</td><td>Ø ${fmt(f.d_mm, 2)}</td>
     <td>${fmt(f.len_mm, 1)} mm</td><td>${fmt(f.angle_deg, 0)}°</td></tr>`).join("");
   const trunks = r.branches.map((b) => `<tr><td>—</td><td>Y trunk → ${b.arms.join(", ")}</td><td>Ø ${fmt(b.d_mm, 2)}</td><td></td><td></td></tr>`).join("");
@@ -409,7 +415,7 @@ function renderResult(r, secs) {
   body.innerHTML = `
     <div><span class="status ${r.ok ? "ok" : "bad"}">${r.ok ? "✓ Ready to export" : "✗ Did not pass"}</span>
       <b>${escapeHtml(r.tree.label)}</b> · ${r.stem.kind === "stub" ? "stub" : "stem"} Ø${r.stem.d_mm} × ${r.stem.h_mm} mm ·
-      ${r.vents.length} vent${r.vents.length === 1 ? "" : "s"} · <span class="muted">${fmt(secs, 1)} s</span></div>
+      ${ventsText(r)} · <span class="muted">${fmt(secs, 1)} s</span></div>
     <table class="feeders"><thead><tr><th>#</th><th>Feeder</th><th>Diameter</th><th>Length</th><th>Angle</th></tr></thead>
       <tbody>${rows}${trunks}</tbody></table>
     <ul class="checks">${checks}</ul>
