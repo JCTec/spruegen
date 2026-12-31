@@ -76,7 +76,7 @@ spruegen/
 
   mesh/     io, repair, union             STL I/O, repair, manifold union
   detect/   features, voxel               understand the ring (axis, faces, thickness, modulus field)
-  plan/     analysis, policy, tree, vents decide the tree
+  plan/     analysis, policy, tree        decide the tree
   construct/ sprues, validate             build meshes, validate the union
   config/   presets (+ presets/*.json)    profile resolution with `extends` inheritance
   materials/ db, casting, data/alloys.json ★ cited alloy database (single source of truth)

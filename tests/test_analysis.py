@@ -36,7 +36,7 @@ def test_plain_torus_needs_one_feeder_full_coverage():
 def test_last_to_fill_is_opposite_the_feeder():
     _, r = _analyze(rings.torus_ring())
     f = math.radians(r.attaches[0].theta_deg)
-    lt = math.radians(r.vent_targets[0]["theta_deg"])
+    lt = math.radians(r.last_to_fill[0]["theta_deg"])
     assert float(angdist(f, lt)) > math.radians(150)
 
 

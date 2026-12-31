@@ -150,19 +150,19 @@ RINGS = {
 CASES = [
     ("plain_band", "plain_band", {}, "Alianza lisa: el análisis pide 1 feeder."),
     ("plain_band_y", "plain_band", {"tree_mode": "y", "feeders": 2}, "Misma alianza con árbol en Y (2 brazos, 1 tronco)."),
-    ("wide_band", "wide_band", {"vents_opt": "auto"},
-     "Banda ancha y pesada: la capacidad pide 2 feeders simétricos + varillas donde llega último."),
+    ("wide_band", "wide_band", {},
+     "Banda ancha y pesada: la capacidad pide 2 feeders simétricos."),
     ("wide_band_spider3", "wide_band", {"tree_mode": "spider", "feeders": 3}, "Spider de 3 feeders iguales a 120°."),
-    ("lattice_band", "lattice_band", {"vents_opt": "2"},
+    ("lattice_band", "lattice_band", {},
      "Ventanas pasantes: el attach evita las ventanas (veto de lattice) y usa los cantos sólidos."),
     ("signet", "signet", {}, "Sello: la cabeza es un hot spot aislado → feeder por dentro, bajo la cabeza."),
-    ("solitaire", "solitaire", {"vents_opt": "2"},
+    ("solitaire", "solitaire", {},
      "Solitario: las garras son finas (no son hot spot) → feeder en el shank, lejos del setting."),
     ("carved_band", "carved_band", {}, "Exterior tallado: el attach cae en el sector grueso, siempre por dentro."),
 ]
 USER_CASES = [
     ("single", {"tree_mode": "single"}, "Tu anillo, un solo feeder (v0.1)."),
-    ("auto_vents", {"tree_mode": "auto", "vents_opt": "auto"}, "Tu anillo en automático + varillas."),
+    ("auto", {"tree_mode": "auto"}, "Tu anillo en automático."),
     ("y", {"tree_mode": "y", "feeders": 2}, "Tu anillo con árbol en Y."),
     ("spider2", {"tree_mode": "spider", "feeders": 2}, "Tu anillo con 2 feeders directos."),
 ]
@@ -180,8 +180,7 @@ def _run_case(name, stl: Path, flags: dict, desc: str, root: Path, echo) -> dict
     row = {"name": name, "desc": desc, "ok": False, "error": ""}
     t0 = time.time()
     try:
-        prof = pipeline.apply_cli(pipeline.load_profile(None), flags.get("tree_mode"), flags.get("feeders"),
-                             flags.get("vents_opt"))
+        prof = pipeline.apply_cli(pipeline.load_profile(None), flags.get("tree_mode"), flags.get("feeders"))
         res = pipeline.run_analyze(stl, None, None, prof=prof)
         (wd / "analysis.json").write_text(json.dumps(res.summary, indent=2, ensure_ascii=False))
         from spruegen.detect import features
@@ -189,8 +188,7 @@ def _run_case(name, stl: Path, flags: dict, desc: str, root: Path, echo) -> dict
         mesh, _ = pipeline.load_ring(stl)
         feats = features.detect(mesh, prof, None, max_candidates=10, respect_head=False)
         render.analysis_png(res, feats, wd / "analysis.png", title=name)
-        prop = pipeline.run_propose(stl, None, None, wd, flags.get("tree_mode"), flags.get("feeders"),
-                               flags.get("vents_opt"))
+        prop = pipeline.run_propose(stl, None, None, wd, flags.get("tree_mode"), flags.get("feeders"))
         rep = pipeline.run_apply(wd / "proposal.json", wd / "out.stl")
         (wd / "validate.json").write_text(json.dumps(rep, indent=2, ensure_ascii=False, default=float))
         render.render_proposal(prop, wd / "render.png", title=name)
@@ -202,7 +200,6 @@ def _run_case(name, stl: Path, flags: dict, desc: str, root: Path, echo) -> dict
             tree=prop.tree["used"],
             feeders=len(prop.feeders),
             feeder_d=", ".join(f"{f.d_mm:.2f}" for f in prop.feeders),
-            vents=len(prop.vents),
             coverage=res.summary["coverage"],
             volume=prop.input["volume_mm3"],
             piece_h=prop.ring_job["piece_height_mm"],
@@ -245,8 +242,8 @@ def write_gallery(rows: list[dict], out_dir: Path) -> None:
         n = html.escape(r["name"])
         if r["ok"]:
             stats = (
-                f"<b>{r['feeders']}</b> feeder(s) · {html.escape(r['tree'])} · Ø {html.escape(r['feeder_d'])} mm · "
-                f"{r['vents']} varilla(s)<br>cobertura {r['coverage']:.0%} · {r['volume']:.0f} mm³ · "
+                f"<b>{r['feeders']}</b> feeder(s) · {html.escape(r['tree'])} · Ø {html.escape(r['feeder_d'])} mm"
+                f"<br>cobertura {r['coverage']:.0%} · {r['volume']:.0f} mm³ · "
                 f"pieza {r['piece_h']:.1f} mm · cara externa Δ {r['outer_diff']:.4f} mm · "
                 f"hueco {r['hole']:.1%}"
             )
@@ -286,13 +283,13 @@ cara externa intacta (Δ = cambio máximo medido). Mapas: anillo "desenrollado" 
 </body></html>"""
     (out_dir / "index.html").write_text(page)
     lines = ["# spruegen · showcase", "",
-             "| caso | ok | árbol | feeders | Ø feeder (mm) | varillas | cobertura | volumen mm³ | Δ cara ext. mm |",
-             "|---|---|---|---|---|---|---|---|---|"]
+             "| caso | ok | árbol | feeders | Ø feeder (mm) | cobertura | volumen mm³ | Δ cara ext. mm |",
+             "|---|---|---|---|---|---|---|---|"]
     for r in rows:
         if r["ok"]:
-            lines.append(f"| {r['name']} | ✓ | {r['tree']} | {r['feeders']} | {r['feeder_d']} | {r['vents']} | "
+            lines.append(f"| {r['name']} | ✓ | {r['tree']} | {r['feeders']} | {r['feeder_d']} | "
                          f"{r['coverage']:.0%} | {r['volume']:.0f} | {r['outer_diff']:.4f} |")
         else:
-            lines.append(f"| {r['name']} | ✗ | | | | | | | {r['error'][:80]} |")
+            lines.append(f"| {r['name']} | ✗ | | | | | | {r['error'][:80]} |")
     lines += ["", "Cada carpeta: `render.png`, `analysis.png`, `card.html`, `proposal.json`, previews y `out.stl`."]
     (out_dir / "README.md").write_text("\n".join(lines) + "\n")

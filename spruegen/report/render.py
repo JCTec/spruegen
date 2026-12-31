@@ -23,7 +23,7 @@ from spruegen.construct import sprues as build
 from spruegen.mesh import io
 from spruegen.schemas import Proposal, load_proposal  # noqa: E402
 
-COLORS = {"ring": "#b9bcc2", "sprue": "#d9573b", "vent": "#3b7dd9", "single": "#c8894f"}
+COLORS = {"ring": "#b9bcc2", "sprue": "#d9573b", "single": "#c8894f"}
 LIGHT = np.array([0.35, -0.55, 0.75]) / np.linalg.norm([0.35, -0.55, 0.75])
 MAX_FACES = 14000
 ZONE_COLORS = ["#d9573b", "#3b7dd9", "#2e9e5b", "#b85fc9", "#e0a526", "#20a4b8"]
@@ -82,9 +82,8 @@ def render_proposal(prop: Proposal, out_png: Path, title: str = "") -> Path:
     from spruegen.construct.validate import load_ring_job
 
     ring = load_ring_job(prop)
-    tree_parts = build.build_sprues(prop.stem, prop.feeders, prop.fillets, prop.branches, None, prop.hub)
+    tree_parts = build.build_sprues(prop.stem, prop.feeders, prop.fillets, prop.branches, prop.hub)
     parts = [(ring, COLORS["ring"])] + [(m, COLORS["sprue"]) for m in tree_parts]
-    parts += [(m, COLORS["vent"]) for m in build.build_vents(prop.vents)]
     return render_meshes(parts, out_png, title)
 
 
@@ -137,7 +136,7 @@ def analysis_png(res, feats, out_png: Path, title: str = "") -> Path:
                        edgecolors="white", linewidths=1.5, zorder=5)
             ax.annotate(f"F{k + 1}", (a.theta_deg % 360, a.h_mm), textcoords="offset points", xytext=(7, 5),
                         color="white", fontsize=9, weight="bold")
-        for vt in res.vent_targets[:2]:
+        for vt in res.last_to_fill[:2]:
             ax.scatter([vt["theta_deg"] % 360], [vt["h_mm"]], marker="*", s=180, c="#6fb0ff",
                        edgecolors="white", linewidths=1, zorder=5)
         ax.set_xlim(0, 360)
@@ -146,7 +145,7 @@ def analysis_png(res, feats, out_png: Path, title: str = "") -> Path:
     s = res.summary
     fig.suptitle(
         f"{title}  —  {s['feeder_count']} feeder(s), cobertura {s['coverage']:.0%}   "
-        "(▼ feeder, ★ llega último → varilla)",
+        "(▼ feeder, ★ llega último)",
         fontsize=11,
     )
     fig.tight_layout()
@@ -165,7 +164,7 @@ def card_html(prop: Proposal, images: list[str], report: dict | None, out_html: 
         ("Anillo", Path(prop.input["path"]).name),
         ("Volumen", f"{prop.input['volume_mm3']:.0f} mm³"),
         ("Metal / proceso", f"{prop.profile.metal} / {prop.profile.process}"),
-        ("Árbol", f"{prop.tree.get('used', 'single')} — {len(prop.feeders)} feeder(s), {len(prop.vents)} varilla(s)"),
+        ("Árbol", f"{prop.tree.get('used', 'single')} — {len(prop.feeders)} feeder(s)"),
         ("Feeders", ", ".join(f"Ø{f.d_mm:.2f}×{f.len_mm:.1f} mm @{f.angle_deg:.0f}°" for f in prop.feeders)),
         (prop.stem.kind.capitalize(), f"Ø{prop.stem.d_mm} × {prop.stem.h_mm} mm"),
         (f"Pieza sobre el {'stub' if prop.stem.kind == 'stub' else 'stem'}",

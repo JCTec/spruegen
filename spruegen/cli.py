@@ -54,7 +54,6 @@ def _fail(msg: str, code: int) -> None:
 # ---------------------------------------------------------------- comandos
 
 TREE_HELP = "single | spider | y | auto (auto = el análisis decide cantidad y lugar)"
-VENTS_HELP = "off | auto (donde el metal llega último) | N (cantidad)"
 STEM_HELP = "off (sin downstem: stub corto para pegar a mano) | DxH en mm, p. ej. 12x40"
 
 
@@ -105,18 +104,17 @@ def propose(
     out_dir: Path = typer.Option(Path("workdir"), "-o", "--out-dir"),
     tree_mode: Optional[str] = typer.Option(None, "--tree", help=TREE_HELP),
     feeders: Optional[int] = typer.Option(None, "--feeders", help="cantidad de feeders (spider / y / auto)"),
-    vents_opt: Optional[str] = typer.Option(None, "--vents", help=VENTS_HELP),
     stem_opt: Optional[str] = typer.Option(None, "--stem", help=STEM_HELP),
 ):
-    """Escribe proposal.json + previews (anillo / árbol / varillas). Nunca escribe out.stl."""
+    """Escribe proposal.json + previews (anillo / árbol). Nunca escribe out.stl."""
     if tree_mode and tree_mode not in ("single", "spider", "y", "auto"):
         _fail(f"--tree inválido: {tree_mode} ({TREE_HELP})", 2)
     try:
-        prop = run_propose(stl, profile, job, out_dir, tree_mode, feeders, vents_opt, stem_opt)
+        prop = run_propose(stl, profile, job, out_dir, tree_mode, feeders, stem_opt)
     except (FeatureError, PolicyError, InputError, SpruegenError, ValueError) as e:
         _fail(str(e), 2)
     typer.echo(f"proposal: {Path(out_dir) / 'proposal.json'}")
-    typer.echo(f"árbol:    {prop.tree['used']} — {len(prop.feeders)} feeder(s), {len(prop.vents)} varilla(s)")
+    typer.echo(f"árbol:    {prop.tree['used']} — {len(prop.feeders)} feeder(s)")
     for r in prop.tree.get("reasons", []):
         typer.echo(f"          · {r}")
     for i, f in enumerate(prop.feeders):
@@ -170,7 +168,7 @@ def render(
     target: Path = typer.Argument(..., help="proposal.json (colores por pieza) u OUT.stl"),
     out: Optional[Path] = typer.Option(None, "-o", "--out", help="PNG de salida (default: junto al input)"),
 ):
-    """PNG con 3 vistas (anillo gris, árbol rojo, varillas azul) + tarjeta HTML si es una proposal."""
+    """PNG con 3 vistas (anillo gris, árbol rojo) + tarjeta HTML si es una proposal."""
     try:
         from spruegen.report import render as render_mod
     except ImportError:
@@ -190,12 +188,11 @@ def batch(
     out_dir: Path = typer.Option(Path("batch_out"), "-o", "--out-dir"),
     do_apply: bool = typer.Option(False, "--apply", help="también correr apply (sin revisión humana)"),
     tree_mode: Optional[str] = typer.Option(None, "--tree", help=TREE_HELP),
-    vents_opt: Optional[str] = typer.Option(None, "--vents", help=VENTS_HELP),
     stem_opt: Optional[str] = typer.Option(None, "--stem", help=STEM_HELP),
 ):
     """Un job por STL de la carpeta (siguen siendo un anillo por árbol). Escribe summary.csv."""
     try:
-        rows = run_batch(folder, profile, out_dir, do_apply, tree_mode, None, vents_opt, stem_opt)
+        rows = run_batch(folder, profile, out_dir, do_apply, tree_mode, None, stem_opt)
     except InputError as e:
         _fail(str(e), 2)
     for r in rows:

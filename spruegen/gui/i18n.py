@@ -52,9 +52,6 @@ _RULES: list[tuple[str, object]] = [
      "uneven spider: this shank only allows safe attach points in some areas (gaps {1})"),
     (r"feeder #(\d+): penetración reducida a ([\d.]+) mm \(cáscara delgada\)",
      "feeder #{1}: penetration reduced to {2} mm (thin shell)"),
-    (r"no se pudo poner varilla cerca de theta=(-?\d+)° .*",
-     "couldn't place a vent near {1}° (thin edge or too close to a feeder)"),
-    (r"varillas recortadas: no caben en ring_space_mm", "some vents removed: they don't fit in the flask space"),
     # --- casting sheet (spruegen.materials)
     (r"feeder #(\d+) Ø([\d.]+) mm < espesor ([\d.]+) mm que alimenta \(ratio ([\d.]+) < ([\d.]+)\)",
      "feeder #{1} Ø{2} mm is thinner than the {3} mm section it feeds (ratio {4} < {5})"),

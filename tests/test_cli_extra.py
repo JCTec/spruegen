@@ -15,7 +15,7 @@ def test_presets_available_and_loadable():
     names = presets.available()
     for n in ("ag925", "ag925_centrifugal", "au14k", "au18k", "bronze", "brass"):
         assert n in names
-    assert presets.load("bronze").vents.mode == "auto"
+    assert presets.load("bronze").metal == "Bronze"
     assert presets.load(None).metal == "Ag925"
 
 

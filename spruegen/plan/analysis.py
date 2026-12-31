@@ -8,7 +8,7 @@
 4. Mínimo por capacidad: ceil(volumen / feeder_capacity_mm3).
 5. Preferencia de simetría: con k feeders, prueba repartos parejos y los usa si cubren casi lo mismo.
 6. Zonas aisladas (nadie las alimenta) -> warning accionable.
-7. Última en llenarse: distancia geodésica máxima desde los feeders -> lugar de las varillas de venteo.
+7. Última en llenarse: distancia geodésica máxima desde los feeders.
 
 Los parámetros son valores de partida: calíbralos con `spruegen log` y tus coladas.
 """
@@ -30,6 +30,8 @@ from spruegen.plan.tree import alternates_for
 
 BIN_DEG = 5.0
 COVER_TARGET = 0.99
+LAST_TO_FILL_MAX = 4
+LAST_TO_FILL_SEP_DEG = 60.0
 
 
 @dataclass
@@ -44,7 +46,7 @@ class AnalysisResult:
     fill_dist: np.ndarray  # por celda: distancia geodésica al feeder más cercano
     cell_theta: np.ndarray
     cell_h: np.ndarray
-    vent_targets: list[dict] = field(default_factory=list)
+    last_to_fill: list[dict] = field(default_factory=list)
 
 
 def thin_pool(pool: list[Candidate], bin_deg: float = BIN_DEG) -> list[Candidate]:
@@ -231,15 +233,15 @@ def analyze(mesh: trimesh.Trimesh, feats: Features, pool: list[Candidate], p: Pr
         if all(float(angdist(cell_th[i], math.radians(hh["theta_deg"]))) > math.radians(20) for hh in hot):
             hot.append({"theta_deg": float(np.degrees(cell_th[i])), "h_mm": float(cell_h[i]), "modulus_mm": float(m[i])})
 
-    # --- última en llenarse -> varillas
-    vent_targets = []
+    # --- última en llenarse
+    last_to_fill = []
     finite = np.isfinite(fill_dist)
     for i in np.argsort(-np.where(finite, fill_dist, -1)):
-        if not finite[i] or len(vent_targets) >= max(p.vents.count, 4):
+        if not finite[i] or len(last_to_fill) >= LAST_TO_FILL_MAX:
             break
-        if all(float(angdist(cell_th[i], math.radians(vt["theta_deg"]))) >= math.radians(p.vents.min_sep_deg)
-               for vt in vent_targets):
-            vent_targets.append({"theta_deg": float(np.degrees(cell_th[i])), "h_mm": float(cell_h[i]),
+        if all(float(angdist(cell_th[i], math.radians(vt["theta_deg"]))) >= math.radians(LAST_TO_FILL_SEP_DEG)
+               for vt in last_to_fill):
+            last_to_fill.append({"theta_deg": float(np.degrees(cell_th[i])), "h_mm": float(cell_h[i]),
                                  "fill_dist_mm": float(fill_dist[i])})
 
     attaches = [cands[i] for i in chosen]
@@ -274,14 +276,14 @@ def analyze(mesh: trimesh.Trimesh, feats: Features, pool: list[Candidate], p: Pr
         "coverage_volume": float(g.volume[fed_by >= 0].sum() / g.volume.sum()),
         "feeders": per_feeder,
         "isolated_zones": zones,
-        "last_to_fill": vent_targets,
+        "last_to_fill": last_to_fill,
         "reasons": reasons,
         "warnings": warnings,
         "seconds": round(time.time() - t0, 2),
     }
     return AnalysisResult(
         summary=summary, attaches=attaches, alternates=alternates, pool=pool, graph=g, field=vf,
-        fed_by=fed_by, fill_dist=fill_dist, cell_theta=cell_th, cell_h=cell_h, vent_targets=vent_targets,
+        fed_by=fed_by, fill_dist=fill_dist, cell_theta=cell_th, cell_h=cell_h, last_to_fill=last_to_fill,
     )
 
 

@@ -19,7 +19,7 @@ from spruegen.detect import features
 from spruegen.materials import casting
 from spruegen.mesh import io, repair
 from spruegen.mesh import union as union_mod
-from spruegen.plan import analysis, policy, tree, vents
+from spruegen.plan import analysis, policy, tree
 from spruegen.schemas import (
     Attach,
     Candidate,
@@ -74,26 +74,17 @@ def apply_stem_cli(prof: Profile, stem_opt: str | None) -> Profile:
         raise InputError(f"--stem inválido: {e}")
 
 
-def apply_cli(prof: Profile, tree_mode=None, feeders=None, vents_opt=None) -> Profile:
-    """Flags del CLI -> profile (tree/vents no están bloqueados)."""
+def apply_cli(prof: Profile, tree_mode=None, feeders=None) -> Profile:
+    """Flags del CLI -> profile (tree no está bloqueado)."""
     t = prof.tree.model_copy()
-    v = prof.vents.model_copy()
     if tree_mode:
         t.mode = tree_mode
     if feeders:
         t.feeders = feeders
         if t.mode == "single" and feeders > 1:
             t.mode = "spider"
-    if vents_opt is not None:
-        vo = str(vents_opt).lower()
-        if vo in ("0", "off", "no", "none"):
-            v.mode = "off"
-        elif vo == "auto":
-            v.mode = "auto"
-        else:
-            v.mode, v.count = "count", int(vo)
     data = prof.model_dump()
-    data["tree"], data["vents"] = t.model_dump(), v.model_dump()
+    data["tree"] = t.model_dump()
     return Profile.model_validate(data)
 
 
@@ -152,7 +143,6 @@ def run_propose(
     outdir: str | Path,
     tree_mode: str | None = None,
     feeders: int | None = None,
-    vents_opt: str | None = None,
     stem_opt: str | None = None,
 ) -> Proposal:
     base_profile = policy.resolve_stem(apply_stem_cli(load_profile(profile_path), stem_opt))
@@ -167,7 +157,7 @@ def run_propose(
     locks = policy.effective_locks(base_profile, job)
     prof, ov_warn = policy.apply_overrides(base_profile, job)
     prof = policy.resolve_stem(prof)
-    prof = apply_cli(prof, tree_mode, feeders, vents_opt)
+    prof = apply_cli(prof, tree_mode, feeders)
     locked_vals = policy.lock_values(base_profile, locks)
 
     mesh, rep = load_ring(stl)
@@ -191,7 +181,7 @@ def run_propose(
         route = tree.route(mesh, feats, [cand], [[0]], prof, grid, "single")
         reasons.append(f"manual_attach del job, proyectado a la cara interna (espesor {cand.thickness_mm:.2f} mm)")
     else:
-        if mode == "auto" or prof.vents.mode == "auto":
+        if mode == "auto":
             feats_all = features.detect(
                 mesh, prof, job.finger_axis_hint, max_candidates=POOL_ALL, respect_head=False
             )
@@ -228,36 +218,26 @@ def run_propose(
         for i, c in enumerate(route.attaches)
     ]
 
-    vent_list, vw = vents.plan_vents(
-        mesh, feats, grid, T, prof, [c.theta_deg for c in route.attaches], an.vent_targets if an else None
-    )
     stem = route.stem
-    top_limit = stem.h_mm + prof.ring_space_mm
-    kept = [v for v in vent_list if v.top[2] <= top_limit]
-    if len(kept) < len(vent_list):
-        vw.append("varillas recortadas: no caben en ring_space_mm")
-    vent_list = kept
-
     bad = policy.check_locks(locked_vals, stem, prof)
     if bad:
         raise PolicyError("el plan viola locks: " + "; ".join(bad))
 
     ring_job = build.ring_in_job_frame(mesh, T)
-    sprues = build.build_sprues(stem, route.feeders, route.fillets, route.branches, None, route.hub)
-    vent_meshes = build.build_vents(vent_list)
+    sprues = build.build_sprues(stem, route.feeders, route.fillets, route.branches, route.hub)
     outdir = Path(outdir)
-    previews = build.export_previews(ring_job, sprues, outdir, vent_meshes)
+    previews = build.export_previews(ring_job, sprues, outdir)
 
     cast = casting.sheet(
         prof.alloy,
         ring_volume_mm3=float(ring_job.volume),
-        tree_volume_mm3=float(sum(abs(m.volume) for m in sprues + vent_meshes)),
+        tree_volume_mm3=float(sum(abs(m.volume) for m in sprues)),
         section_thickness_mm=feats.scan.get("thickness_median_mm"),
         feeders=[(f.d_mm, c.thickness_mm) for f, c in zip(route.feeders, route.attaches)],
         process=prof.process,
     )
 
-    warns = list(feats.warnings) + ov_warn + route.warnings + warns + vw
+    warns = list(feats.warnings) + ov_warn + route.warnings + warns
     if cast is not None:
         warns += [w["text"] for w in cast["warnings"]]
     if an is not None:
@@ -286,14 +266,12 @@ def run_propose(
         feeders=route.feeders,
         branches=route.branches,
         fillets=route.fillets,
-        vents=vent_list,
         hub=route.hub,
         tree={
             "requested": mode,
             "used": route.mode,
             "groups": route.groups,
             "feeders": len(route.feeders),
-            "vents": len(vent_list),
             "reasons": reasons,
         },
         analysis=an.summary if an is not None else None,
@@ -304,7 +282,7 @@ def run_propose(
             "z_span": ring_job.bounds[:, 2].tolist(),
             "r_inner_mm": feats.inner_radius_mm,
             "r_inner_min_mm": feats.inner_radius_min_mm,
-            "piece_height_mm": float(max([ring_job.bounds[1, 2]] + [v.top[2] for v in vent_list]) - stem.h_mm),
+            "piece_height_mm": float(ring_job.bounds[1, 2] - stem.h_mm),
         },
         previews=previews,
         locks={"effective": locks, "values": locked_vals},
@@ -366,18 +344,18 @@ def run_validate(out_path: str | Path, proposal_path=None, profile_path=None) ->
 
 
 def run_batch(
-    folder, profile_path, outdir, do_apply: bool, tree_mode=None, feeders=None, vents_opt=None, stem_opt=None
+    folder, profile_path, outdir, do_apply: bool, tree_mode=None, feeders=None, stem_opt=None
 ) -> list[dict]:
     folder, outdir = Path(folder), Path(outdir)
     apply_stem_cli(load_profile(profile_path), stem_opt)  # un --stem inválido falla antes, no una vez por anillo
     rows = []
     for stl in sorted(folder.glob("*.stl")):
         wd = outdir / stl.stem
-        row = {"ring": stl.name, "ok": False, "feeders": "", "tree": "", "vents": "", "coverage": "",
+        row = {"ring": stl.name, "ok": False, "feeders": "", "tree": "", "coverage": "",
                "piece_height_mm": "", "warnings": 0, "error": ""}
         try:
-            prop = run_propose(stl, profile_path, None, wd, tree_mode, feeders, vents_opt, stem_opt)
-            row.update(feeders=len(prop.feeders), tree=prop.tree["used"], vents=len(prop.vents),
+            prop = run_propose(stl, profile_path, None, wd, tree_mode, feeders, stem_opt)
+            row.update(feeders=len(prop.feeders), tree=prop.tree["used"],
                        coverage=round(prop.analysis["coverage"], 3) if prop.analysis else "",
                        piece_height_mm=round(prop.ring_job["piece_height_mm"], 1), warnings=len(prop.warnings))
             row["ok"] = True

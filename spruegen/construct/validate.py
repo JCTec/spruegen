@@ -226,7 +226,7 @@ def validate(
     bodies = int(out.body_count)
     metrics["bodies"] = bodies
     if bodies != 1:
-        errors.append(f"la malla final tiene {bodies} cuerpos: algo del árbol o una varilla quedó suelta")
+        errors.append(f"la malla final tiene {bodies} cuerpos: algo del árbol quedó suelto")
 
     # --- troncos de las Y: área >= suma de los brazos (gating)
     for b in prop.branches:
@@ -238,15 +238,6 @@ def validate(
         if len(Ls) > 1 and max(Ls) - min(Ls) > 1.0:
             warnings.append(f"feeders directos con largos dispares ({min(Ls):.1f}–{max(Ls):.1f} mm)")
 
-    # --- varillas: en el canto lejano, por dentro
-    for k, v in enumerate(prop.vents):
-        base, top_v = np.array(v.base), np.array(v.top)
-        if top_v[2] - base[2] < v.d_mm:
-            errors.append(f"varilla #{k + 1} degenerada")
-        r_v = float(np.hypot(*base[:2]))
-        if r_v - v.d_mm / 2 > v.clip_r_mm:
-            errors.append(f"varilla #{k + 1} fuera de la cara interna")
-
     # --- cara externa intacta
     diff = outer_surface_diff(ring_job, out, rz0, rz1)
     metrics["outer_surface_max_diff_mm"] = diff
@@ -255,7 +246,7 @@ def validate(
 
     # --- espacio de pieza
     top = float(out.bounds[1, 2])
-    piece = top - prop.stem.h_mm  # incluye varillas
+    piece = top - prop.stem.h_mm
     metrics["piece_height_mm"] = piece
     if piece > p.ring_space_mm:
         errors.append(f"la pieza mide {piece:.1f} mm sobre el stem > ring_space_mm {p.ring_space_mm}")

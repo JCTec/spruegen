@@ -9,8 +9,5 @@
     "feed_reach_mm": 32.0,
     "feeder_capacity_mm3": 700.0
   },
-  "vents": {
-    "mode": "auto"
-  },
-  "notes": "Bronce al silicio (C87600): menos fluido, feeders más gruesos, más feeders y varillas de venteo. Valores de partida; calíbralos con `spruegen log` según tus coladas."
+  "notes": "Bronce al silicio (C87600): menos fluido, feeders más gruesos, más feeders. Valores de partida; calíbralos con `spruegen log` según tus coladas."
 }

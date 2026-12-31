@@ -41,7 +41,7 @@ def test_apply_stem_cli_parsing():
 
 @pytest.mark.parametrize("tree,feeders", [(None, None), ("spider", 3), ("y", 2)])
 def test_stub_tree_validates(tmp_path, torus_stl, profile_path, tree, feeders):
-    prop = run_propose(torus_stl, profile_path, None, tmp_path, tree, feeders, None, "off")
+    prop = run_propose(torus_stl, profile_path, None, tmp_path, tree, feeders, stem_opt="off")
     assert (prop.stem.kind, prop.stem.d_mm, prop.stem.h_mm) == ("stub", 6.0, 5.0)
     assert prop.hub is None
     for f in prop.feeders:
@@ -54,12 +54,12 @@ def test_stub_tree_validates(tmp_path, torus_stl, profile_path, tree, feeders):
 
 
 def test_stub_uses_less_metal(tmp_path, torus_stl, torus_run, profile_path):
-    prop = run_propose(torus_stl, profile_path, None, tmp_path, None, None, None, "off")
+    prop = run_propose(torus_stl, profile_path, None, tmp_path, stem_opt="off")
     assert prop.casting["mass"]["tree_g"] < torus_run["prop"].casting["mass"]["tree_g"]
 
 
 def test_custom_downstem_size(tmp_path, torus_stl, profile_path):
-    prop = run_propose(torus_stl, profile_path, None, tmp_path, None, None, None, "12x40")
+    prop = run_propose(torus_stl, profile_path, None, tmp_path, stem_opt="12x40")
     assert prop.feeder.node[2] == pytest.approx(40.0)
     rep = run_apply(tmp_path / "proposal.json", tmp_path / "out.stl")
     assert rep["ok"], rep["errors"]

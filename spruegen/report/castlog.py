@@ -26,7 +26,6 @@ def add(prop: Proposal, result: str, note: str, log_file: Path) -> dict:
         "tree": prop.tree.get("used", "single"),
         "feeders": len(prop.feeders),
         "feeder_d_mm": [round(f.d_mm, 2) for f in prop.feeders],
-        "vents": len(prop.vents),
         "coverage": prop.analysis["coverage"] if prop.analysis else None,
         "params": {
             "feed_reach_mm": p.tree.feed_reach_mm,

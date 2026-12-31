@@ -8,7 +8,6 @@ CLI determinista que toma el STL de **un anillo** y genera su **árbol de colada
 - **downstem** Ø **10 mm** × **35 mm** (base en z=0) por default, editable; o **sin downstem**: los feeders terminan en un stub corto (Ø6 × 5) para pegarlo a mano al árbol (`--stem off`). La medida elegida es la que se valida;
 - **cuántos feeders y dónde** lo decide un análisis de alimentación (espesor / módulo térmico, cuellos, alcance, capacidad), o lo fijas tú;
 - **forma de árbol**: directo, *spider* (varios feeders iguales) o *Y* (tronco que se bifurca);
-- **varillas de rebalse/venteo** opcionales donde el metal llega último;
 - todo unido, watertight (verificado tras exportar a STL), en mm.
 
 Sin GUI, sin LLM en runtime, sin CFD, sin packing (un anillo por árbol), sin soportes de impresión.
@@ -27,9 +26,9 @@ cd spruegen
 App local en el navegador (en inglés; nada sale de tu computadora):
 
 1. **Load ring**: arrastra el STL. Se ve en 3D con volumen, Ø interno, ancho y espesores.
-2. **Settings**: metal/proceso, árbol (Auto / Single / Spider / Y), cantidad de feeders, varillas (Off / Auto / 1–4). *Advanced*: espesor mínimo, Ø de feeder, alcance, volumen por feeder. *Stem*: Downstem (Ø y largo editables) o *Stub only*.
+2. **Settings**: metal/proceso, árbol (Auto / Single / Spider / Y), cantidad de feeders. *Advanced*: espesor mínimo, Ø de feeder, alcance, volumen por feeder. *Stem*: Downstem (Ø y largo editables) o *Stub only*.
 3. **Analyze** (opcional): cuántos feeders sugiere y por qué, mapa del anillo "desenrollado" y zonas de alimentación en 3D.
-4. **Generate**: arma el árbol, lo une y lo valida; capas de colores (anillo, árbol, varillas, unión final) y una lista de chequeos ✓/✗.
+4. **Generate**: arma el árbol, lo une y lo valida; capas de colores (anillo, árbol, unión final) y una lista de chequeos ✓/✗.
 5. **Export**: `<anillo>_sprued.stl` (el archivo para imprimir) o un paquete `.zip` con previews, render y reporte. Solo se habilita si todo pasó y no cambiaste los ajustes después de generar.
 
 Opciones: `spruegen gui --port 9000 --no-browser`. Ctrl+C para cerrar (borra los archivos temporales de la sesión).
@@ -76,18 +75,16 @@ spruegen propose RING.stl --tree auto                   # default: el análisis 
 spruegen propose RING.stl --tree single                 # un feeder (comportamiento v0.1)
 spruegen propose RING.stl --tree spider --feeders 3     # 3 feeders iguales repartidos
 spruegen propose RING.stl --tree y --feeders 2          # 2 brazos que comparten un tronco
-spruegen propose RING.stl --vents auto                  # varillas donde el metal llega último
-spruegen propose RING.stl --vents 2                     # 2 varillas en los huecos entre feeders
 ```
 
 | Comando | Qué hace |
 |---|---|
 | `inspect RING.stl` | eje del dedo, radios, espesores, candidatos de attach (JSON) |
 | `analyze RING.stl -o dir` | `analysis.json`, `analysis.png` (mapa desenrollado), `zone_feederN.stl` / `zone_isolated.stl` para colorear en el slicer |
-| `propose` | `proposal.json`, `preview_ring.stl`, `preview_sprues.stl`, `preview_vents.stl` |
+| `propose` | `proposal.json`, `preview_ring.stl`, `preview_sprues.stl` |
 | `apply` | `out.stl` (vía archivo temporal; nunca queda a medias) |
 | `validate` | chequeos de abajo |
-| `render proposal.json\|OUT.stl` | `render.png` (anillo gris, árbol rojo, varillas azul) + `card.html` |
+| `render proposal.json\|OUT.stl` | `render.png` (anillo gris, árbol rojo) + `card.html` |
 | `batch CARPETA [--apply]` | un job por STL, `summary.csv` |
 | `demo [--ring X.stl]` | galería de ejemplos: `showcase/index.html` + `README.md` |
 | `profile list \| show NAME \| new NAME --from ag925` | presets de metal / proceso |
@@ -95,13 +92,12 @@ spruegen propose RING.stl --vents 2                     # 2 varillas en los huec
 
 ### Mirar los previews en el slicer
 
-`preview_ring.stl`, `preview_sprues.stl` y `preview_vents.stl` comparten coordenadas: impórtalos juntos **sin** que el slicer los re-centre (PrusaSlicer: "¿cargar como objeto de varias partes?" → sí; Chitubox/Lychee: selecciónalos y muévelos juntos). Cada uno en su color. `zone_*.stl` de `analyze` hace lo mismo con las zonas que alimenta cada feeder.
+`preview_ring.stl` y `preview_sprues.stl` comparten coordenadas: impórtalos juntos **sin** que el slicer los re-centre (PrusaSlicer: "¿cargar como objeto de varias partes?" → sí; Chitubox/Lychee: selecciónalos y muévelos juntos). Cada uno en su color. `zone_*.stl` de `analyze` hace lo mismo con las zonas que alimenta cada feeder.
 
 ## Layout (frame de salida, mm, Z arriba)
 
 ```
-          ║   ║           varillas (opcionales): canto lejano, por dentro
-      ┌───╨───╨───┐
+      ┌───────────┐
       │  anillo    │      acostado: el hueco del dedo mira al stem
       │ ╲       ╱  │
          ╲     ╱         feeders: salen de la CARA INTERNA y bajan por la boca del hueco
@@ -112,7 +108,7 @@ spruegen propose RING.stl --vents 2                     # 2 varillas en los huec
          └─────┘
 ```
 
-Al colar el cilindro se invierte: el metal entra por el stem, recorre el anillo y termina en las varillas.
+Al colar el cilindro se invierte: el metal entra por el stem, y recorre el anillo.
 
 ## Cómo decide (algoritmos)
 
@@ -128,7 +124,7 @@ Al colar el cilindro se invierte: el metal entra por el stem, recorre el anillo 
 - *Simetría*: con k feeders prueba repartos parejos y los prefiere si cubren casi lo mismo.
 - *Cabezas*: detectadas por espesor o por silueta (garras). Un setting fino se alimenta por el shank (feeder lejos de la cabeza); una cabeza maciza (sello) es un hot spot aislado y recibe su propio feeder, por dentro, bajo la cabeza.
 - *Zonas aisladas*: lo que nadie alimenta se reporta ("zona aislada … engrosa el puente o agrega feeder").
-- *Llega último*: distancia geodésica máxima desde los feeders → lugar de las varillas (`--vents auto`).
+- *Llega último*: distancia geodésica máxima desde los feeders.
 
 **4. Ruteo del árbol.** Directo/spider: cada feeder resuelve su nudo sobre la tapa del stem respetando largo `feeder_len_mm` y ángulo `feeder_angle_deg` (desde el eje del stem); diámetro uniforme = el del attach más delgado. Y: brazos a `arm_angle_deg` hacia un punto de bifurcación bajo el anillo; tronco con área ≥ suma de los brazos (ratio de gating), limitado por `trunk_d_max_mm`. Si un attach no pasa un chequeo, se prueba el siguiente candidato cercano; si no hay, se descarta con aviso (nunca se pega por fuera).
 
@@ -146,26 +142,25 @@ spruegen profile new mi_taller --from au14k    # -> profiles/mi_taller.json (se 
 | `ag925` | plata 925 al vacío (default, números del taller original) |
 | `ag925_centrifugal` | centrífuga: más alcance y capacidad por feeder |
 | `au14k`, `au18k` | oro: feeder mínimo 2.2 mm, attach mínimo 1.5 mm |
-| `bronze`, `brass` | menos fluidos: feeders más gruesos (2.8–4.0), más feeders, varillas `auto` |
+| `bronze`, `brass` | menos fluidos: feeders más gruesos (2.8–4.0), más feeders |
 
 Claves del profile (todas opcionales salvo las del taller): las de v0.1 (`stem_d_mm`, `stem_h_mm`, `ring_space_mm`, `feeder_len_mm`, `feeder_angle_deg`, `feeder_d_*`, `attach_mode`, `keepout`, `join_fillet_r_mm`, `boolean_overlap_mm`, `min_attach_thickness_mm`, `lock`, tolerancias) más:
 
 ```json
 "tree":  {"mode": "auto", "feeders": null, "max_feeders": 4, "neck_ratio": 0.8, "feed_reach_mm": 40,
           "feeder_capacity_mm3": 900, "min_gain_frac": 0.05, "prefer_symmetry": true, "angle_tolerance_deg": 20,
-          "uniform": true, "y_merge_deg": 90, "arm_angle_deg": 45, "trunk_d_max_mm": 4.5, "hub": "none"},
-"vents": {"mode": "off", "count": 2, "d_mm": 1.2, "len_mm": 5.0, "min_sep_deg": 60, "overlap_mm": 1.2, "pen_mm": 0.3}
+          "uniform": true, "y_merge_deg": 90, "arm_angle_deg": 45, "trunk_d_max_mm": 4.5, "hub": "none"}
 ```
 
 ### Locks y overrides
 
 - Locks efectivos = `profile.lock` (default `stem_kind`, `stem_d_mm`, `stem_h_mm`, `attach_mode`, `keepout`) ∪ `job.lock`. El auto nunca los cambia. Cambiar el stem es una elección explícita: en el profile, con `--stem off|DxH` o en la GUI; eso fija los valores bloqueados.
-- `job.json` → `overrides` cambia claves **no** bloqueadas para ese job; tocar una bloqueada = exit 2. `tree`/`vents` no están bloqueados (los flags `--tree/--feeders/--vents` los ajustan).
+- `job.json` → `overrides` cambia claves **no** bloqueadas para ese job; tocar una bloqueada = exit 2. `tree` no está bloqueado (los flags `--tree/--feeders` lo ajustan).
 - `manual_attach: [x, y, z]` en `job.json` fuerza un único feeder en ese punto (proyectado a la cara interna, con keepout).
 
 ## Qué valida `apply` / `validate`
 
-Falla (exit 1) si: no es watertight (STL recargado); **más de un cuerpo** (algo quedó suelto); volumen ≤ anillo; el cilindro de prueba del hueco del dedo (60 % del radio) está bloqueado > 50 %; algún feeder queda más cerca de la cara externa que de la interna; **la cara externa cambió** > 0.05 mm; el stem (o stub) no mide lo elegido ± 0.2 mm de Ø y ± 0.5 mm de alto (en un stub se tolera además, hacia arriba, lo que asoman los nudos de los feeders); la pieza (con varillas) excede `ring_space_mm`; locks violados; una varilla fuera de la cara interna.
+Falla (exit 1) si: no es watertight (STL recargado); **más de un cuerpo** (algo quedó suelto); volumen ≤ anillo; el cilindro de prueba del hueco del dedo (60 % del radio) está bloqueado > 50 %; algún feeder queda más cerca de la cara externa que de la interna; **la cara externa cambió** > 0.05 mm; el stem (o stub) no mide lo elegido ± 0.2 mm de Ø y ± 0.5 mm de alto (en un stub se tolera además, hacia arriba, lo que asoman los nudos de los feeders); la pieza excede `ring_space_mm`; locks violados.
 
 Avisos: espesor justo en el mínimo, feeder > 12 mm, largos dispares, tronco con menos área que sus brazos, spider asimétrico (el shank solo admite attach seguro en algunas zonas), zonas aisladas, normales reparadas.
 
@@ -175,8 +170,8 @@ STL binario o ASCII **en mm** (< 3 unidades → "posible STL en pulgadas"). Repa
 
 ## Galería
 
-`spruegen demo` genera y procesa: alianza comfort-fit (1 feeder) y su variante en Y, banda ancha pesada (2 feeders simétricos por capacidad + varillas) y en spider de 3, banda con ventanas pasantes, sello (feeder bajo la cabeza), solitario (feeder lejos de las garras), banda tallada, y con `--ring` tu propio anillo en 4 variantes. Ver [`showcase/README.md`](../showcase/README.md) y `showcase/index.html`.
+`spruegen demo` genera y procesa: alianza comfort-fit (1 feeder) y su variante en Y, banda ancha pesada (2 feeders simétricos por capacidad) y en spider de 3, banda con ventanas pasantes, sello (feeder bajo la cabeza), solitario (feeder lejos de las garras), banda tallada, y con `--ring` tu propio anillo en 4 variantes. Ver [`showcase/README.md`](../showcase/README.md) y `showcase/index.html`.
 
 ## Tests
 
-`pytest` cubre v0.1 (reparación, pulgadas, attach interno, locks, tapón en el hueco, sprue en cara externa, apply fallido sin escribir) y v0.2: volumen voxel exacto, 1 feeder en torus, 2 en anillo "mancuerna" (dos hot spots), zona aislada reportada, capacidad → 2 feeders simétricos, sello con feeder bajo la cabeza, solitario sin feeder en las garras, llega-último opuesto al feeder, spider 3 iguales a 120°, Y con área conservada, varillas en el canto lejano, compatibilidad con proposals v1, presets, bitácora, batch, render y la galería completa.
+`pytest` cubre v0.1 (reparación, pulgadas, attach interno, locks, tapón en el hueco, sprue en cara externa, apply fallido sin escribir) y v0.2: volumen voxel exacto, 1 feeder en torus, 2 en anillo "mancuerna" (dos hot spots), zona aislada reportada, capacidad → 2 feeders simétricos, sello con feeder bajo la cabeza, solitario sin feeder en las garras, llega-último opuesto al feeder, spider 3 iguales a 120°, Y con área conservada, compatibilidad con proposals v1, presets, bitácora, batch, render y la galería completa.

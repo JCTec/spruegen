@@ -80,7 +80,7 @@ def test_v1_proposal_still_loads_and_validates(torus_path, tmp_path):
     f.pop("node_kind")
     d["feeder"] = f
     d["fillets"].append(ring)
-    for k in ("attaches", "branches", "vents", "hub", "tree", "analysis", "schema_version"):
+    for k in ("attaches", "branches", "hub", "tree", "analysis", "schema_version"):
         d.pop(k, None)
     v1 = tmp_path / "v1.json"
     v1.write_text(json.dumps(d))
@@ -88,3 +88,19 @@ def test_v1_proposal_still_loads_and_validates(torus_path, tmp_path):
     assert len(prop.feeders) == 1 and prop.feeders[0].ring_fillet is not None
     rep2 = run_apply(v1, tmp_path / "out_v1.stl")
     assert rep2["ok"], rep2["errors"]
+
+
+def test_old_files_with_vents_still_load(torus_path, tmp_path):
+    import json
+
+    from spruegen.schemas import load_profile, load_proposal
+
+    vents = {"mode": "auto", "count": 2}
+    (tmp_path / "shop.json").write_text(json.dumps({"extends": "ag925", "vents": vents}))
+    assert load_profile(tmp_path / "shop.json").metal == "Ag925"
+    run_propose(torus_path, None, None, tmp_path, tree_mode="single")
+    d = json.loads((tmp_path / "proposal.json").read_text())
+    d["vents"] = [{"base": [0, 0, 0], "top": [0, 0, 1], "d_mm": 1.2}]
+    d["profile"]["vents"] = vents
+    (tmp_path / "old.json").write_text(json.dumps(d))
+    assert len(load_proposal(tmp_path / "old.json").feeders) == 1

@@ -46,7 +46,7 @@ const root = new THREE.Group();
 root.rotation.x = -Math.PI / 2;
 scene.add(root);
 const layers = {};
-for (const name of ["ring", "tree", "vents", "zones", "final"]) {
+for (const name of ["ring", "tree", "zones", "final"]) {
   layers[name] = new THREE.Group();
   root.add(layers[name]);
 }
@@ -55,7 +55,6 @@ layers.zones.matrixAutoUpdate = false;
 const MAT = {
   ring: new THREE.MeshStandardMaterial({ color: 0xc9ccd2, metalness: 0.55, roughness: 0.32 }),
   tree: new THREE.MeshStandardMaterial({ color: 0xd9573b, metalness: 0.05, roughness: 0.55 }),
-  vents: new THREE.MeshStandardMaterial({ color: 0x3b7dd9, metalness: 0.05, roughness: 0.5 }),
   final: new THREE.MeshStandardMaterial({ color: 0xc8894f, metalness: 0.6, roughness: 0.35 }),
 };
 
@@ -194,7 +193,6 @@ function setSeg(id, v) {
   });
 }
 const treeValue = seg("#tree");
-const ventsValue = seg("#vents");
 const stemValue = seg("#stem");
 
 function currentPreset() {
@@ -223,7 +221,6 @@ function config() {
     preset: p.name,
     tree_mode: tree,
     feeders: tree === "spider" || tree === "y" ? parseInt($("#feeders").value, 10) : null,
-    vents: ventsValue(),
     stem: { kind: stemValue(), d_mm: parseFloat($("#stem-d").value), h_mm: parseFloat($("#stem-h").value) },
     advanced,
   };
@@ -282,7 +279,7 @@ async function loadRing(file) {
     for (const g of Object.values(layers)) clear(g);
     layers.zones.matrix.identity();
     layers.ring.add(await loadMesh(fileUrl(j.mesh_url), MAT.ring));
-    for (const n of ["tree", "vents", "zones", "final"]) setLayerAvailable(n, false, n !== "zones" && n !== "final");
+    for (const n of ["tree", "zones", "final"]) setLayerAvailable(n, false, n !== "zones" && n !== "final");
     setLayerAvailable("ring", true, true);
     $("#empty").hidden = true;
     renderRingInfo(j);
@@ -357,7 +354,7 @@ function renderAnalysis(a, secs) {
     <div class="zone-legend">${legend}</div>
     ${a.map_url ? `<img src="${fileUrl(a.map_url, Date.now())}" alt="Unrolled ring map: thickness and feeding zones" title="Click to enlarge">` : ""}
     <p class="muted">Map = the ring cut open and laid flat (angle around the finger × height).
-      Bright = thick hot spot. ▼ feeder, ★ where metal arrives last (best place for vents).</p>
+      Bright = thick hot spot. ▼ feeder, ★ where metal arrives last.</p>
     ${warnList(a.warnings)}`;
   body.querySelector("img")?.addEventListener("click", (e) => e.target.classList.toggle("big"));
 }
@@ -374,15 +371,13 @@ $("#btn-generate").addEventListener("click", async () => {
     state.result = r;
     state.stale = false;
     const g = r.generation;
-    clear(layers.ring); clear(layers.tree); clear(layers.vents); clear(layers.final);
+    clear(layers.ring); clear(layers.tree); clear(layers.final);
     layers.ring.add(await loadMesh(fileUrl(r.meshes.ring, g), MAT.ring));
     layers.tree.add(await loadMesh(fileUrl(r.meshes.tree, g), MAT.tree));
-    if (r.meshes.vents) layers.vents.add(await loadMesh(fileUrl(r.meshes.vents, g), MAT.vents));
     if (r.meshes.final) layers.final.add(await loadMesh(fileUrl(r.meshes.final, g), MAT.final));
     layers.zones.matrix.fromArray(r.transform.flat()).transpose();
     setLayerAvailable("ring", true, true);
     setLayerAvailable("tree", true, true);
-    setLayerAvailable("vents", !!r.meshes.vents, true);
     setLayerAvailable("final", !!r.meshes.final, false);
     setLayerAvailable("zones", layers.zones.children.length > 0, false);
     renderResult(r, (performance.now() - t0) / 1000);
@@ -398,7 +393,7 @@ function renderResult(r, secs) {
   const short = $("#gen-short");
   short.hidden = false;
   short.innerHTML = `<span class="status ${r.ok ? "ok" : "bad"}">${r.ok ? "✓ Valid" : "✗ Not valid"}</span>
-    ${escapeHtml(r.tree.label)} · ${r.feeders.length} feeder${r.feeders.length > 1 ? "s" : ""} · ${r.vents.length} vent${r.vents.length === 1 ? "" : "s"}`;
+    ${escapeHtml(r.tree.label)} · ${r.feeders.length} feeder${r.feeders.length > 1 ? "s" : ""}`;
   const rows = r.feeders.map((f, i) => `<tr><td>${i + 1}</td><td>${f.kind}</td><td>Ø ${fmt(f.d_mm, 2)}</td>
     <td>${fmt(f.len_mm, 1)} mm</td><td>${fmt(f.angle_deg, 0)}°</td></tr>`).join("");
   const trunks = r.branches.map((b) => `<tr><td>—</td><td>Y trunk → ${b.arms.join(", ")}</td><td>Ø ${fmt(b.d_mm, 2)}</td><td></td><td></td></tr>`).join("");
@@ -408,8 +403,7 @@ function renderResult(r, secs) {
   body.className = "";
   body.innerHTML = `
     <div><span class="status ${r.ok ? "ok" : "bad"}">${r.ok ? "✓ Ready to export" : "✗ Did not pass"}</span>
-      <b>${escapeHtml(r.tree.label)}</b> · ${r.stem.kind === "stub" ? "stub" : "stem"} Ø${r.stem.d_mm} × ${r.stem.h_mm} mm ·
-      ${r.vents.length} vent${r.vents.length === 1 ? "" : "s"} · <span class="muted">${fmt(secs, 1)} s</span></div>
+      <b>${escapeHtml(r.tree.label)}</b> · ${r.stem.kind === "stub" ? "stub" : "stem"} Ø${r.stem.d_mm} × ${r.stem.h_mm} mm · <span class="muted">${fmt(secs, 1)} s</span></div>
     <table class="feeders"><thead><tr><th>#</th><th>Feeder</th><th>Diameter</th><th>Length</th><th>Angle</th></tr></thead>
       <tbody>${rows}${trunks}</tbody></table>
     <ul class="checks">${checks}</ul>

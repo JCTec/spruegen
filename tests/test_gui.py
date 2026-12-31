@@ -38,7 +38,7 @@ def test_full_flow_torus(client):
     # export before generate -> 409
     assert client.get(f"/api/{sid}/export/stl").status_code == 409
 
-    cfg = {"preset": "ag925", "tree_mode": "auto", "vents": "auto", "advanced": {}}
+    cfg = {"preset": "ag925", "tree_mode": "auto", "advanced": {}}
     a = client.post(f"/api/{sid}/analyze", json=cfg)
     assert a.status_code == 200, a.text
     aj = a.json()
@@ -50,7 +50,6 @@ def test_full_flow_torus(client):
     assert g.status_code == 200, g.text
     gj = g.json()
     assert gj["ok"] and all(c["ok"] for c in gj["validation"]["checks"])
-    assert gj["vents"]
     for url in gj["meshes"].values():
         assert client.get(f"/api/{sid}/file/{url}").status_code == 200
 
@@ -64,7 +63,7 @@ def test_full_flow_torus(client):
 
 def test_spider_and_advanced(client):
     sid = _upload(client, rings.torus_ring()).json()["sid"]
-    cfg = {"preset": "ag925", "tree_mode": "spider", "feeders": 3, "vents": "off",
+    cfg = {"preset": "ag925", "tree_mode": "spider", "feeders": 3, 
            "advanced": {"feeder_d_min_mm": 2.6}}
     gj = client.post(f"/api/{sid}/generate", json=cfg).json()
     assert len(gj["feeders"]) == 3
@@ -77,7 +76,7 @@ def test_stem_settings(client):
     p = next(p for p in client.get("/api/presets").json() if p["name"] == "ag925")
     assert p["stem_kind"] == "downstem" and p["stub"] == {"d_mm": 6.0, "h_mm": 5.0}
     sid = _upload(client, rings.torus_ring()).json()["sid"]
-    cfg = {"preset": "ag925", "tree_mode": "spider", "feeders": 3, "vents": "off", "advanced": {},
+    cfg = {"preset": "ag925", "tree_mode": "spider", "feeders": 3, "advanced": {},
            "stem": {"kind": "stub", "d_mm": 6, "h_mm": 5}}
     gj = client.post(f"/api/{sid}/generate", json=cfg).json()
     assert gj["ok"] and all(c["ok"] for c in gj["validation"]["checks"]), gj["validation"]
