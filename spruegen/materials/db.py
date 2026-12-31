@@ -127,18 +127,28 @@ class Alloy:
                 return _value(pick, d.get("source"), d.get("locator"))
         return _value(d)
 
-    def flask_c(self, section: str = "heavy") -> Value | None:
+    def flask_window(self, section: str = "heavy", process: str | None = None) -> tuple[Value | None, str | None]:
+        """Flask temperature and the section it was published for.
+
+        ``process`` picks the figures for that casting method when the source splits by method. The returned
+        section differs from the one asked for when there is no figure for it ('medium' falls back to 'heavy').
+        """
         d = self.raw.get("properties", {}).get("flask_c")
         if not d:
-            return None
+            return None, None
+        if process and d.get("method") not in (None, process):
+            d = next((x for x in d.get("alt", []) if x.get("method") == process), d)
         src = d.get("thin_source", d.get("source")) if section == "thin" else d.get("source")
         for k in (section, "heavy" if section == "medium" else section, "general"):
             if k in d:
-                return _value(d[k], src, d.get("locator"))
+                return _value(d[k], src, d.get("locator")), k
         by = d.get("by_piece")
         if isinstance(by, dict) and by:
-            return _value(_pick_piece(by, section), d.get("source"), d.get("locator"))
-        return None
+            return _value(_pick_piece(by, section), d.get("source"), d.get("locator")), section
+        return None, None
+
+    def flask_c(self, section: str = "heavy", process: str | None = None) -> Value | None:
+        return self.flask_window(section, process)[0]
 
     def notes(self) -> list[dict]:
         return list(self.raw.get("notes", []))

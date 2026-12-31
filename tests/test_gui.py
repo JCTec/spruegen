@@ -107,3 +107,25 @@ def test_translation_fallback():
     assert "dropped the spot" in i18n.translate(
         "se descartó el attach cerca de theta=54° (el feeder queda a 0.13 mm de la cara externa (mín. 0.3 mm): "
         "el shank es delgado alrededor del attach); quedan 1 feeders")
+
+
+def test_flask_temperature(client):
+    sid = _upload(client, rings.torus_ring()).json()["sid"]
+    cfg = {"preset": "ag925", "tree_mode": "single", "vents": "off", "flask_c": 400}
+    gj = client.post(f"/api/{sid}/generate", json=cfg).json()
+    assert gj["casting"]["flask_c"]["text"] == "482–538 °C"
+    assert any(w.startswith("Your flask at 400 °C is colder") for w in gj["warnings"])
+    bad = client.post(f"/api/{sid}/generate", json={**cfg, "flask_c": "hot"})
+    assert bad.status_code == 400 and "flask temperature" in bad.json()["error"]
+
+
+def test_flask_note_translated():
+    from spruegen.gui.service import casting_view
+    from spruegen.materials import casting
+
+    s = casting.sheet("ag925", ring_volume_mm3=1, tree_volume_mm3=1, section_thickness_mm=0.9, feeders=[])
+    hot = casting.sheet("ag925", ring_volume_mm3=1, tree_volume_mm3=1, section_thickness_mm=2, feeders=[],
+                        flask_actual_c=900)
+    assert i18n.translate(hot["warnings"][0]["text"]) == (
+        "Your flask at 900 °C is hotter than published (max 538 °C); is that in °F?")
+    assert casting_view(s)["flask_note"]["text"].startswith("No published figure for medium walls")

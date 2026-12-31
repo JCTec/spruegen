@@ -247,6 +247,29 @@ def _detect_head(thetas, thick, r2):
     return float(math.atan2((w * np.sin(thetas)).sum(), (w * np.cos(thetas)).sum()))
 
 
+def thin_section_mm(mesh: trimesh.Trimesh, samples: int = 600) -> float | None:
+    """Espesor de las zonas finas: percentil 10 (por área) del grosor medido desde la superficie hacia adentro.
+
+    A diferencia del barrido radial, también mide garras y barras de lattice. Muestreo determinista.
+    """
+    cum = np.cumsum(mesh.area_faces)
+    fi = np.searchsorted(cum, (np.arange(samples) + 0.5) / samples * cum[-1])
+    fi, weight = np.unique(np.minimum(fi, len(cum) - 1), return_counts=True)
+    n = mesh.face_normals[fi]
+    origins = mesh.triangles_center[fi] - n * 1e-3
+    dist = np.full(len(fi), np.inf)
+    for i in range(0, len(fi), 20):  # por tandas: con mallas densas, todos los rayos juntos agotan la memoria
+        for j, hits in enumerate(ray_hits(mesh, origins[i:i + 20], -n[i:i + 20])):
+            if hits:
+                dist[i + j] = hits[0]
+    ok = np.isfinite(dist)
+    if not ok.any():
+        return None
+    order = np.argsort(dist[ok], kind="stable")
+    w = np.cumsum(weight[ok][order])
+    return float(dist[ok][order][np.searchsorted(w, 0.10 * w[-1])] + 1e-3)
+
+
 def detect(
     mesh: trimesh.Trimesh, profile: Profile, axis_hint=None, max_candidates: int = 10, respect_head: bool = True
 ) -> Features:

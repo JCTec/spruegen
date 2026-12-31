@@ -115,3 +115,36 @@ def test_casting_sheet_without_alloy_is_none():
 @pytest.mark.parametrize("t,cls", [(0.3, "thin"), (0.5, "medium"), (1.2, "medium"), (1.3, "heavy"), (None, "medium")])
 def test_section_class(t, cls):
     assert casting.section_class(t) == cls
+
+
+def _sheet(alloy="ag925", t=1.8, **kw):
+    return casting.sheet(alloy, ring_volume_mm3=300.0, tree_volume_mm3=2900.0, section_thickness_mm=t, feeders=[], **kw)
+
+
+def test_flask_window_follows_section_and_process():
+    assert _sheet(t=1.8, process="vacuum")["flask_c"]["min"] == 482
+    assert _sheet(t=0.4, process="vacuum")["flask_c"]["min"] == 621
+    cent = _sheet(t=0.4, process="centrifugal")["flask_c"]
+    assert (cent["min"], cent["max"]) == (524, 538) and "Centrifugal" in cent["locator"]
+    # a source that doesn't split by method applies to both
+    assert _sheet("au18y", process="centrifugal")["flask_c"] == _sheet("au18y", process="vacuum")["flask_c"]
+
+
+def test_flask_says_when_there_is_no_medium_figure():
+    s = _sheet(t=0.9, process="vacuum")
+    assert s["section_class"] == "medium" and s["flask_c"]["min"] == 482
+    assert s["flask_note"]["code"] == "flask_no_medium" and "621–677" in s["flask_note"]["text"]
+    assert _sheet("au18y", t=0.9)["flask_note"] is None
+    assert _sheet("ag999", t=0.9)["flask_note"] is None  # one general range, not a heavy one
+
+
+@pytest.mark.parametrize("temp,code", [(400, "flask_too_cold"), (482, None), (538, None), (900, "flask_too_hot"), (None, None)])
+def test_flask_warning(temp, code):
+    codes = [w["code"] for w in _sheet(process="vacuum", flask_actual_c=temp)["warnings"]]
+    assert codes == ([code] if code else [])
+
+
+def test_medium_wall_between_heavy_and_thin_ranges_is_not_too_hot():
+    for temp, codes in ((450, ["flask_too_cold"]), (580, []), (677, []), (900, ["flask_too_hot"])):
+        s = _sheet(t=0.6, process="vacuum", flask_actual_c=temp)
+        assert [w["code"] for w in s["warnings"]] == codes, temp

@@ -120,6 +120,22 @@ def cli_flags(config: dict) -> tuple[str, int | None, str]:
     return mode, feeders, vents
 
 
+def flask_temp(config: dict) -> float | None:
+    v = config.get("flask_c")
+    if v in (None, ""):
+        return None
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        raise GuiError(f"Invalid flask temperature: {v!r}")
+
+
+def casting_view(cast: dict | None) -> dict | None:
+    if cast and cast.get("flask_note"):
+        return {**cast, "flask_note": {**cast["flask_note"], "text": translate(cast["flask_note"]["text"])}}
+    return cast
+
+
 def _profile_for(config: dict, sdir: Path) -> tuple[Path, Profile]:
     path = build_profile(config, sdir)
     mode, feeders, vents = cli_flags(config)
@@ -233,12 +249,13 @@ def checklist(rep: dict, prop) -> list[dict]:
 def generate(sess: Session, config: dict) -> dict:
     prof_path, _ = _profile_for(config, sess.dir)
     mode, feeders, vents = cli_flags(config)
+    flask_c = flask_temp(config)
     gen = sess.dir / "gen"
     if gen.exists():
         shutil.rmtree(gen)
     sess.result_ok = False
     try:
-        prop = pipeline.run_propose(sess.stl, prof_path, None, gen, mode, feeders, vents)
+        prop = pipeline.run_propose(sess.stl, prof_path, None, gen, mode, feeders, vents, flask_c=flask_c)
         rep = pipeline.run_apply(gen / "proposal.json", gen / "out.stl")
     except (SpruegenError, ValueError) as e:
         raise GuiError(translate(str(e)))
@@ -269,7 +286,7 @@ def generate(sess: Session, config: dict) -> dict:
         "transform": prop.transform,
         "meshes": meshes,
         "piece_height_mm": prop.ring_job["piece_height_mm"],
-        "casting": prop.casting,
+        "casting": casting_view(prop.casting),
     }
 
 

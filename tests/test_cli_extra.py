@@ -82,3 +82,22 @@ def test_demo_gallery(tmp_path):
     for name, *_ in showcase.CASES:
         assert name in html
         assert (tmp_path / name / "out.stl").exists()
+
+
+def test_flask_temperature_in_propose_and_log(tmp_path):
+    stl, wd, log = tmp_path / "t.stl", tmp_path / "wd", tmp_path / "casts.jsonl"
+    rings.torus_ring().export(stl)
+    r = runner.invoke(app, ["propose", str(stl), "-o", str(wd), "--tree", "single", "--flask-c", "400"])
+    assert r.exit_code == 0, r.output
+    assert "cilindro: 482–538 °C" in r.output and "colada:" in r.output and "más frío" in r.output
+    add = ["log", "add", str(wd / "proposal.json"), "--log", str(log), "--result"]
+    assert runner.invoke(app, [*add, "misrun", "--minutes-out", "6"]).exit_code == 0
+    assert runner.invoke(app, [*add, "cold_shut", "--flask-c", "450"]).exit_code == 0
+    first, second = (json.loads(line) for line in log.read_text().splitlines())
+    assert (first["flask_c"], first["minutes_out"], first["flask_published_c"]) == (400, 6, [482, 538])
+    assert second["flask_c"] == 450
+    # records written before these fields existed still work
+    old = {k: v for k, v in first.items() if k not in ("flask_c", "flask_published_c", "minutes_out")}
+    log.write_text(log.read_text() + json.dumps(old) + "\n")
+    out = runner.invoke(app, ["log", "summary", "--log", str(log)]).output
+    assert "cilindro 400 °C (publicado 482–538 °C), 6 min fuera del horno" in out and "sin registrar" in out

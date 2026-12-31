@@ -96,3 +96,15 @@ def test_repair_fixes_inverted_normals():
     fixed, rep = repair.repair(ring)
     assert fixed.volume > 0
     assert rep["normals_fixed"]
+
+
+@pytest.mark.parametrize("make,expected,tol", [
+    (lambda: rings.torus_ring(19.0, 2.0), 2.0, 0.05),
+    (rings.carved_band, 1.0, 0.05),  # 1 mm band with one thick sector
+    (rings.solitaire, 0.9, 0.1),  # Ø0.9 prongs on a 1.7 mm shank, missed by the radial scan
+])
+def test_thin_section(make, expected, tol):
+    mesh = make()
+    t = features.thin_section_mm(mesh)
+    assert t == pytest.approx(expected, abs=tol)
+    assert t == features.thin_section_mm(mesh)

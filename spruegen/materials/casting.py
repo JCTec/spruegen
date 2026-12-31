@@ -47,6 +47,7 @@ def sheet(
     section_thickness_mm: float | None,
     feeders: list[tuple[float, float]],  # (feeder Ø, attach thickness) per feeder
     process: str | None = None,
+    flask_actual_c: float | None = None,  # what the caster plans to use, to compare with the published window
     db: AlloyDB | None = None,
 ) -> dict[str, Any] | None:
     """Build the casting sheet; ``None`` when the profile names no alloy."""
@@ -66,7 +67,8 @@ def sheet(
     rho = track(a.density_g_cm3)
     sec = section_class(section_thickness_mm)
     pour = track(a.pour_c(sec))
-    flask = track(a.flask_c(sec))
+    flask, flask_sec = a.flask_window(sec, process)
+    track(flask)
     sol, liq = track(a.solidus_c), track(a.liquidus_c)
 
     mass = None
@@ -94,6 +96,26 @@ def sheet(
         elif ratio < r_rec:
             notes.append(f"feeder #{i + 1}: Ø/espesor = {ratio:.2f} (la guía de Hoover & Strong pide ≥ {r_rec:g})")
 
+    flask_note = None
+    flask_hi = flask.hi if flask is not None else None
+    if flask is not None and sec == "medium" and flask_sec == "heavy":
+        thin = track(a.flask_c("thin", process))
+        if thin:
+            flask_hi = max(flask_hi, thin.hi)  # between both ranges is reasonable for a medium wall, not "too hot"
+        flask_note = {"code": "flask_no_medium", "params": {"thin_c": thin.fmt(" °C") if thin else None},
+                      "text": "sin dato publicado para espesor medio: es el rango de piezas gruesas"
+                              + (f"; para piezas finas, {thin.fmt(' °C')}" if thin else "")}
+    if flask_actual_c is not None and flask is not None:
+        params = {"flask_c": flask_actual_c, "min_c": flask.lo, "max_c": flask_hi}
+        if flask_actual_c < flask.lo:
+            warnings.append({"code": "flask_too_cold", "params": params,
+                             "text": f"cilindro a {flask_actual_c:.0f} °C: más frío que lo publicado "
+                                     f"({flask.fmt(' °C')}); riesgo de llenado incompleto"})
+        elif flask_actual_c > flask_hi:
+            warnings.append({"code": "flask_too_hot", "params": params,
+                             "text": f"cilindro a {flask_actual_c:.0f} °C: más caliente que lo publicado "
+                                     f"(máx. {flask_hi:.0f} °C); ¿está en °F?"})
+
     if a.investment == "phosphate":
         warnings.append({"code": "phosphate_investment", "rule": "gypsum_breakdown", "params": {"alloy": a.id},
                          "text": f"{a.name}: requiere revestimiento aglomerado con fosfato (no yeso)"})
@@ -119,6 +141,8 @@ def sheet(
         "freezing_range_k": a.freezing_range_k,
         "pour_c": _cited(pour, " °C"),
         "flask_c": _cited(flask, " °C"),
+        "flask_note": flask_note,
+        "flask_actual_c": flask_actual_c,
         "mass": mass,
         "warnings": warnings,
         "notes": notes + [n["text"] for n in a.notes()[:3]],

@@ -12,10 +12,13 @@ from spruegen.schemas import InputError, Proposal
 RESULTS = ("good", "porosity", "misrun", "cold_shut", "shrinkage", "other")
 
 
-def add(prop: Proposal, result: str, note: str, log_file: Path) -> dict:
+def add(prop: Proposal, result: str, note: str, log_file: Path, flask_c: float | None = None,
+        minutes_out: float | None = None) -> dict:
     if result not in RESULTS:
         raise InputError(f"--result debe ser uno de: {', '.join(RESULTS)}")
     p = prop.profile
+    cast = prop.casting or {}
+    window = cast.get("flask_c") or {}
     rec = {
         "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "ring": Path(prop.input["path"]).name,
@@ -33,6 +36,9 @@ def add(prop: Proposal, result: str, note: str, log_file: Path) -> dict:
             "feeder_capacity_mm3": p.tree.feeder_capacity_mm3,
             "neck_ratio": p.tree.neck_ratio,
         },
+        "flask_c": flask_c if flask_c is not None else cast.get("flask_actual_c"),
+        "flask_published_c": [window["min"], window["max"]] if window else None,
+        "minutes_out": minutes_out,
         "result": result,
         "note": note,
     }
@@ -63,7 +69,15 @@ def summary_text(log_file: Path) -> str:
         res = ", ".join(f"{k} {v}" for k, v in cnt.most_common())
         lines.append(f"{metal:8s} {proc:12s} {nf:>7d}  {good}/{tot} buenas — {res}")
     bad = [r for r in recs if r["result"] in ("porosity", "shrinkage", "misrun") and r.get("coverage") is not None]
+    cold = [r for r in recs if r["result"] in ("misrun", "cold_shut")]
+    if cold:
+        lines += ["", "llenado incompleto: antes de tocar el árbol, revisa si el cilindro estaba frío"]
+        for r in cold:
+            t, w, m = r.get("flask_c"), r.get("flask_published_c"), r.get("minutes_out")
+            lines.append(f"  {r['ring']}: cilindro " + (f"{t:.0f} °C" if t is not None else "sin registrar")
+                         + (f" (publicado {w[0]:.0f}–{w[1]:.0f} °C)" if w else "")
+                         + (f", {m:g} min fuera del horno" if m is not None else ""))
     if bad:
-        lines += ["", "sugerencia: con porosidad/rechupe o llenado incompleto, baja feed_reach_mm o "
+        lines += ["", "sugerencia: con porosidad/rechupe (o llenado incompleto con el cilindro en rango), baja feed_reach_mm o "
                   "feeder_capacity_mm3 en tu profile (más feeders) y vuelve a correr propose."]
     return "\n".join(lines)

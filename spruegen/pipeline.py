@@ -154,6 +154,7 @@ def run_propose(
     feeders: int | None = None,
     vents_opt: str | None = None,
     stem_opt: str | None = None,
+    flask_c: float | None = None,
 ) -> Proposal:
     base_profile = policy.resolve_stem(apply_stem_cli(load_profile(profile_path), stem_opt))
     job = load_job(job_path)
@@ -252,9 +253,10 @@ def run_propose(
         prof.alloy,
         ring_volume_mm3=float(ring_job.volume),
         tree_volume_mm3=float(sum(abs(m.volume) for m in sprues + vent_meshes)),
-        section_thickness_mm=feats.scan.get("thickness_median_mm"),
+        section_thickness_mm=features.thin_section_mm(mesh),
         feeders=[(f.d_mm, c.thickness_mm) for f, c in zip(route.feeders, route.attaches)],
         process=prof.process,
+        flask_actual_c=flask_c,
     )
 
     warns = list(feats.warnings) + ov_warn + route.warnings + warns + vw

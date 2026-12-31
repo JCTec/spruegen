@@ -225,6 +225,7 @@ function config() {
     feeders: tree === "spider" || tree === "y" ? parseInt($("#feeders").value, 10) : null,
     vents: ventsValue(),
     stem: { kind: stemValue(), d_mm: parseFloat($("#stem-d").value), h_mm: parseFloat($("#stem-h").value) },
+    flask_c: Number.isNaN(parseFloat($("#flask-c").value)) ? null : parseFloat($("#flask-c").value),
     advanced,
   };
 }
@@ -237,7 +238,7 @@ function onSettingsChange() {
 $("#preset").addEventListener("change", () => { fillAdvanced(currentPreset()); onSettingsChange(); });
 $("#feeders").addEventListener("input", onSettingsChange);
 $("#stem").addEventListener("click", (e) => { if (e.target.closest("button")) fillStemDims(currentPreset()); });
-$$("#stem-d, #stem-h").forEach((i) => i.addEventListener("input", onSettingsChange));
+$$("#stem-d, #stem-h, #flask-c").forEach((i) => i.addEventListener("input", onSettingsChange));
 $$("[data-adv]").forEach((i) => i.addEventListener("input", onSettingsChange));
 $("#adv-reset").addEventListener("click", () => { fillAdvanced(currentPreset()); onSettingsChange(); });
 
@@ -410,6 +411,7 @@ function renderResult(r, secs) {
     <div><span class="status ${r.ok ? "ok" : "bad"}">${r.ok ? "✓ Ready to export" : "✗ Did not pass"}</span>
       <b>${escapeHtml(r.tree.label)}</b> · ${r.stem.kind === "stub" ? "stub" : "stem"} Ø${r.stem.d_mm} × ${r.stem.h_mm} mm ·
       ${r.vents.length} vent${r.vents.length === 1 ? "" : "s"} · <span class="muted">${fmt(secs, 1)} s</span></div>
+    ${castingLine(r.casting)}
     <table class="feeders"><thead><tr><th>#</th><th>Feeder</th><th>Diameter</th><th>Length</th><th>Angle</th></tr></thead>
       <tbody>${rows}${trunks}</tbody></table>
     <ul class="checks">${checks}</ul>
@@ -417,6 +419,14 @@ function renderResult(r, secs) {
     ${r.reasons.length ? `<p class="muted" style="margin-bottom:0">Why this tree:</p><ul class="reasons">${r.reasons.map((x) => `<li>${escapeHtml(x)}</li>`).join("")}</ul>` : ""}
     ${warnList(r.warnings)}`;
   refreshButtons();
+}
+
+function castingLine(c) {
+  if (!c?.flask_c) return "";
+  const thin = c.section_thickness_mm ? ` <span class="muted">for thin areas of ${fmt(c.section_thickness_mm, 1)} mm</span>` : "";
+  const pour = c.pour_c ? ` · Pour <b>${escapeHtml(c.pour_c.text)}</b>` : "";
+  const note = c.flask_note ? `<div class="muted">${escapeHtml(c.flask_note.text)}</div>` : "";
+  return `<div>Flask <b>${escapeHtml(c.flask_c.text)}</b>${thin}${pour}</div>${note}`;
 }
 
 // ------------------------------------------------------------------ misc

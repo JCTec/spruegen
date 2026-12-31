@@ -48,6 +48,7 @@ Load the STL, pick a metal and tree type, then Analyze (optional), Generate and 
 ```bash
 spruegen analyze  ring.stl -o analysis/              # how many feeders, where, and where metal arrives last
 spruegen propose  ring.stl -p au18k -o workdir/      # plan + previews; never writes out.stl
+spruegen propose  ring.stl --flask-c 480             # also warns if your flask is outside the published range
 spruegen apply    workdir/proposal.json -o out.stl   # boolean union + validation; writes only if all checks pass
 spruegen validate out.stl --proposal workdir/proposal.json
 spruegen materials show au18y --section thin         # cited alloy data

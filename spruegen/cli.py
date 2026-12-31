@@ -107,12 +107,13 @@ def propose(
     feeders: Optional[int] = typer.Option(None, "--feeders", help="cantidad de feeders (spider / y / auto)"),
     vents_opt: Optional[str] = typer.Option(None, "--vents", help=VENTS_HELP),
     stem_opt: Optional[str] = typer.Option(None, "--stem", help=STEM_HELP),
+    flask_c: Optional[float] = typer.Option(None, "--flask-c", help="temperatura de tu cilindro (°C), para compararla"),
 ):
     """Escribe proposal.json + previews (anillo / árbol / varillas). Nunca escribe out.stl."""
     if tree_mode and tree_mode not in ("single", "spider", "y", "auto"):
         _fail(f"--tree inválido: {tree_mode} ({TREE_HELP})", 2)
     try:
-        prop = run_propose(stl, profile, job, out_dir, tree_mode, feeders, vents_opt, stem_opt)
+        prop = run_propose(stl, profile, job, out_dir, tree_mode, feeders, vents_opt, stem_opt, flask_c)
     except (FeatureError, PolicyError, InputError, SpruegenError, ValueError) as e:
         _fail(str(e), 2)
     typer.echo(f"proposal: {Path(out_dir) / 'proposal.json'}")
@@ -127,6 +128,13 @@ def propose(
     for b in prop.branches:
         typer.echo(f"tronco:   Ø{b.d_mm:.2f} mm → brazos {[i + 1 for i in b.arms]}")
     typer.echo(f"{prop.stem.kind + ':':<9} Ø{prop.stem.d_mm} x {prop.stem.h_mm} mm")
+    cast = prop.casting or {}
+    if cast.get("flask_c"):
+        t = cast["section_thickness_mm"]
+        note = f" — {cast['flask_note']['text']}" if cast["flask_note"] else ""
+        typer.echo(f"cilindro: {cast['flask_c']['text']}" + (f" (zonas finas de {t:.1f} mm)" if t else "") + note)
+    if cast.get("pour_c"):
+        typer.echo(f"colada:   {cast['pour_c']['text']}")
     typer.echo("previews: " + "\n          ".join(prop.previews.values()))
     for w in prop.warnings:
         typer.echo(f"WARNING: {w}")
@@ -280,11 +288,12 @@ def materials_show(alloy_id: str, section: str = typer.Option("medium", "--secti
     except SpruegenError as e:
         _fail(str(e), 2)
     db = materials.load()
+    flask, flask_sec = a.flask_window(section)
     typer.echo(f"{a.name}  [{a.id}]  familia={a.family}  revestimiento={a.investment}")
     typer.echo("composición (wt%): " + ", ".join(f"{k} {v:g}" for k, v in a.composition_wt_pct.items()))
     rows = [("densidad", a.density_g_cm3, " g/cm³", 2), ("solidus", a.solidus_c, " °C", 0),
             ("liquidus", a.liquidus_c, " °C", 0), (f"colada ({section})", a.pour_c(section), " °C", 0),
-            (f"cilindro ({section})", a.flask_c(section), " °C", 0),
+            (f"cilindro ({flask_sec})", flask, " °C", 0),
             ("contracción vol.", a.prop("shrinkage_vol_pct"), " %", 2),
             ("contracción lineal", a.prop("shrinkage_linear_pct"), " %", 2),
             ("calor latente", a.prop("latent_heat_kj_kg"), " kJ/kg", 0)]
@@ -326,11 +335,13 @@ def log_add(
     proposal: Path = typer.Argument(...),
     result: str = typer.Option(..., "--result", help=" | ".join(castlog.RESULTS)),
     note: str = typer.Option("", "--note"),
+    flask_c: Optional[float] = typer.Option(None, "--flask-c", help="cilindro al colar (°C); default: el de propose"),
+    minutes_out: Optional[float] = typer.Option(None, "--minutes-out", help="minutos entre el horno y la colada"),
     log_file: Path = typer.Option(Path("casts.jsonl"), "--log"),
 ):
     """Registra cómo salió la colada de una proposal (para calibrar alcance/capacidad por metal)."""
     try:
-        rec = castlog.add(load_proposal(proposal), result, note, log_file)
+        rec = castlog.add(load_proposal(proposal), result, note, log_file, flask_c, minutes_out)
     except SpruegenError as e:
         _fail(str(e), 2)
     typer.echo(f"registrado: {rec['ring']} → {rec['result']} ({log_file})")

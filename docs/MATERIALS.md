@@ -54,7 +54,7 @@ spruegen materials check my_alloys.json    # validate a custom file
 
 - **Presets** name an alloy (`"alloy": "au18y"`). The label in `metal` is for display only.
 - **Casting sheet**: `proposal.json → casting`, and `/api/{sid}/generate → casting` in the GUI. It contains:
-  - section class, from the median wall thickness (< 0.5 thin, ≤ 1.2 medium, otherwise heavy; the Legor/Rio Grande split);
+  - section class, from the ring's thin areas (10th percentile of wall thickness by surface area; < 0.5 thin, ≤ 1.2 medium, otherwise heavy; the Legor/Rio Grande split);
   - pour and flask windows for that class, each with its source;
   - metal mass for the ring, the tree and the total. The tree figure sums the part volumes without subtracting overlaps, so it runs slightly high;
   - rule checks, each carrying a stable `code`:

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Flask temperature
+- `propose` and the app now show the published flask and pour temperatures for the ring.
+- The range follows the ring's thin areas (prongs, lattice, thin walls) instead of its typical wall, and the preset's casting method (vacuum or centrifugal) when the source separates them. When a source has no figure for medium walls, spruegen says so and also gives the one for thin pieces.
+- Enter your own flask temperature (`propose --flask-c 480`, or *Your flask* in the app) to get a warning if it is outside the published range.
+- `log add` records the flask temperature and, with `--minutes-out`, the time out of the kiln. After a misrun or cold shut, `log summary` suggests checking for a cold flask before changing the tree.
+
 ## 0.4.0 — 2026-09-27
 
 ### License
