@@ -43,20 +43,6 @@ class TreeConfig(BaseModel):
     voxel_mm: float | None = None  # None = automático
 
 
-class VentConfig(BaseModel):
-    """Varillas de rebalse/venteo en el extremo lejano del anillo (arriba al imprimir, abajo al colar)."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    mode: Literal["off", "auto", "count"] = "off"
-    count: int = Field(2, ge=1, le=6)
-    d_mm: float = Field(1.2, gt=0)
-    len_mm: float = Field(5.0, gt=0)
-    min_sep_deg: float = Field(60.0, ge=0)
-    overlap_mm: float = Field(1.2, gt=0)  # cuánto baja la varilla pegada a la pared interna
-    pen_mm: float = Field(0.3, gt=0)  # cuánto se mete en el metal
-
-
 class Profile(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -90,8 +76,15 @@ class Profile(BaseModel):
     hole_test_radius_frac: float = 0.6
     hole_block_max_frac: float = 0.5
     tree: TreeConfig = Field(default_factory=TreeConfig)
-    vents: VentConfig = Field(default_factory=VentConfig)
     notes: str | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _drop_vents(cls, data: Any) -> Any:
+        """Las varillas de venteo ya no existen: los profiles y proposals viejos que las traen siguen cargando."""
+        if isinstance(data, dict) and "vents" in data:
+            data = {k: v for k, v in data.items() if k != "vents"}
+        return data
 
     @field_validator("keepout")
     @classmethod
@@ -217,15 +210,6 @@ class Branch(BaseModel):
     area_clipped: bool = False
 
 
-class Vent(BaseModel):
-    base: Vec3  # eje de la varilla, extremo inferior (pegado a la pared interna)
-    top: Vec3
-    d_mm: float
-    clip_r_mm: float
-    theta_deg: float  # ángulo en el frame del STL de entrada
-    attach_thickness_mm: float
-
-
 class Hub(BaseModel):
     z0: float
     z1: float
@@ -248,7 +232,6 @@ class Proposal(BaseModel):
     feeders: list[Feeder]
     branches: list[Branch] = Field(default_factory=list)
     fillets: list[Sphere]  # nudos (stem / bifurcación)
-    vents: list[Vent] = Field(default_factory=list)
     hub: Hub | None = None
     tree: dict[str, Any] = Field(default_factory=dict)  # modo pedido/usado + razón
     analysis: dict[str, Any] | None = None  # resumen de `analyze`

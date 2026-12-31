@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Vents are gone.** The vent rods, `--vents`, the app's Vents setting and the `vents` profile key are removed. Older profiles and proposals that contain vents still load, and the vents in them are ignored.
+
 ## 0.4.0 — 2026-09-27
 
 ### License

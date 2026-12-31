@@ -8,7 +8,6 @@ import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
-import numpy as np
 from pydantic import ValidationError
 
 from spruegen.plan import analysis
@@ -108,22 +107,19 @@ def build_profile(config: dict, sdir: Path) -> Path:
     return path
 
 
-def cli_flags(config: dict) -> tuple[str, int | None, str]:
+def cli_flags(config: dict) -> tuple[str, int | None]:
     mode = config.get("tree_mode") or "auto"
     if mode not in TREE_MODES:
         raise GuiError(f"Unknown tree type: {mode}")
     feeders = config.get("feeders")
     feeders = int(feeders) if feeders and mode in ("spider", "y") else None
-    vents = str(config.get("vents") or "off").lower()
-    if vents not in ("off", "auto") and not vents.isdigit():
-        raise GuiError(f"Unknown vents option: {vents}")
-    return mode, feeders, vents
+    return mode, feeders
 
 
 def _profile_for(config: dict, sdir: Path) -> tuple[Path, Profile]:
     path = build_profile(config, sdir)
-    mode, feeders, vents = cli_flags(config)
-    return path, pipeline.apply_cli(presets.load(path), mode, feeders, vents)
+    mode, feeders = cli_flags(config)
+    return path, pipeline.apply_cli(presets.load(path), mode, feeders)
 
 
 # ---------------------------------------------------------------- steps
@@ -232,13 +228,13 @@ def checklist(rep: dict, prop) -> list[dict]:
 
 def generate(sess: Session, config: dict) -> dict:
     prof_path, _ = _profile_for(config, sess.dir)
-    mode, feeders, vents = cli_flags(config)
+    mode, feeders = cli_flags(config)
     gen = sess.dir / "gen"
     if gen.exists():
         shutil.rmtree(gen)
     sess.result_ok = False
     try:
-        prop = pipeline.run_propose(sess.stl, prof_path, None, gen, mode, feeders, vents)
+        prop = pipeline.run_propose(sess.stl, prof_path, None, gen, mode, feeders)
         rep = pipeline.run_apply(gen / "proposal.json", gen / "out.stl")
     except (SpruegenError, ValueError) as e:
         raise GuiError(translate(str(e)))
@@ -246,8 +242,6 @@ def generate(sess: Session, config: dict) -> dict:
     sess.generation += 1
     sess.result_ok = bool(rep["ok"])
     meshes = {"ring": "gen/preview_ring.stl", "tree": "gen/preview_sprues.stl"}
-    if prop.vents:
-        meshes["vents"] = "gen/preview_vents.stl"
     if rep["ok"]:
         meshes["final"] = "gen/out.stl"
     used = prop.tree.get("used", mode)
@@ -261,7 +255,6 @@ def generate(sess: Session, config: dict) -> dict:
             for f in prop.feeders
         ],
         "branches": [{"d_mm": b.d_mm, "arms": [i + 1 for i in b.arms]} for b in prop.branches],
-        "vents": [{"d_mm": v.d_mm, "len_mm": float(np.linalg.norm(np.subtract(v.top, v.base)))} for v in prop.vents],
         "stem": {"d_mm": prop.stem.d_mm, "h_mm": prop.stem.h_mm, "kind": prop.stem.kind},
         "reasons": translate_all(prop.tree.get("reasons", [])),
         "warnings": translate_all(prop.warnings) + translate_all(rep.get("warnings", [])),
@@ -304,7 +297,7 @@ def export_zip(sess: Session) -> Path:
     stem = Path(sess.name).stem
     zpath = sess.dir / f"{stem}_sprued.zip"
     names = {"out.stl": f"{stem}_sprued.stl", "preview_ring.stl": None, "preview_sprues.stl": None,
-             "preview_vents.stl": None, "proposal.json": None, "validate.json": None, "render.png": None,
+             "proposal.json": None, "validate.json": None, "render.png": None,
              "analysis.png": None, "card.html": None}
     with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
         for src, arc in names.items():
