@@ -58,6 +58,8 @@ button, input, select { font: inherit; color: inherit; }
 .field:has(> input:disabled) { opacity: .45; }
 .field input:disabled { color: var(--mut); cursor: not-allowed; }
 .hint { color: var(--mut); font-size: 12px; margin: 2px 0 6px; }
+.preheat { margin: 10px 0 6px; padding: 8px 10px; border: 1px solid var(--warn); border-radius: 8px; font-size: 12.5px; }
+.preheat b { color: var(--warn); }
 .hint.inline { margin-left: 4px; }
 .seg { display: flex; margin-top: 4px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .seg button { flex: 1; padding: 6px 4px; border: 0; background: var(--bg); cursor: pointer; border-right: 1px solid var(--line); color: var(--fg); }
